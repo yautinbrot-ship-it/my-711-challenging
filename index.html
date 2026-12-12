@@ -4,10 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>小天 7-Eleven 自在食・一年全港打卡挑戰</title>
-  <!-- Leaflet 互動地圖 (免 API Key) -->
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-  <!-- Tesseract.js 本地收據/支付截圖文字辨識 -->
   <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
   <style>
     :root {
@@ -41,39 +39,36 @@
       background: var(--bg); position: relative;
     }
 
-    /* 7仔招牌三色頂條 */
     .tri-stripe {
       height: 6px; width: 100%;
       background: linear-gradient(90deg, var(--sev-orange) 0% 33.3%, var(--sev-green) 33.3% 66.6%, var(--sev-red) 66.6% 100%);
       flex-shrink: 0;
     }
 
-    /* 頂部標題與進度卡 */
     .header {
-      padding: 10px 14px 8px; background: var(--card); border-bottom: 1px solid var(--border);
+      padding: 10px 12px 8px; background: var(--card); border-bottom: 1px solid var(--border);
       flex-shrink: 0; z-index: 20;
     }
     .header-top {
-      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      display: flex; align-items: center; justify-content: space-between; gap: 6px;
     }
     .brand {
-      display: flex; align-items: center; gap: 9px;
+      display: flex; align-items: center; gap: 8px; min-width: 0;
     }
     .brand-logo {
       width: 36px; height: 36px; border-radius: 10px; flex-shrink: 0;
       box-shadow: 0 3px 10px rgba(0, 128, 97, 0.3);
     }
-    .brand-title { font-size: 16px; font-weight: 900; line-height: 1.15; }
-    .brand-sub { font-size: 11px; color: var(--muted); font-weight: 700; }
+    .brand-title { font-size: 15px; font-weight: 900; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .brand-sub { font-size: 11px; color: var(--muted); font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
-    .header-btns { display: flex; gap: 6px; }
+    .header-btns { display: flex; gap: 5px; flex-shrink: 0; }
     .pill-btn {
       border: 1px solid var(--border); background: var(--sub); color: var(--text);
-      border-radius: 999px; padding: 6px 10px; font-size: 12px; font-weight: 800;
-      cursor: pointer; display: flex; align-items: center; gap: 4px;
+      border-radius: 999px; padding: 6px 9px; font-size: 11.5px; font-weight: 800;
+      cursor: pointer; display: inline-flex; align-items: center; gap: 3px; white-space: nowrap;
     }
 
-    /* 一年挑戰進度條 */
     .challenge-bar {
       margin-top: 8px; background: var(--sub); border: 1px solid var(--border);
       border-radius: 12px; padding: 8px 11px;
@@ -92,7 +87,6 @@
       border-radius: 999px; transition: width 0.35s ease;
     }
 
-    /* 篩選列 */
     .filter-bar {
       display: flex; gap: 6px; padding: 8px 12px; overflow-x: auto;
       background: var(--bg); border-bottom: 1px solid var(--border); flex-shrink: 0;
@@ -107,9 +101,24 @@
       background: var(--sev-green); color: #fff; border-color: var(--sev-green);
     }
 
-    /* 主內容區：地圖 + 列表切換 */
     .main-stage { flex: 1; position: relative; overflow: hidden; display: flex; flex-direction: column; }
-    #map { width: 100%; height: 52%; flex-shrink: 0; z-index: 1; }
+    .map-box { position: relative; width: 100%; height: 50%; flex-shrink: 0; }
+    #map { width: 100%; height: 100%; z-index: 1; background: #e5e3df; }
+
+    /* Google Map 圖層切換懸浮掣 */
+    .gmap-layer-btn {
+      position: absolute; top: 10px; right: 10px; z-index: 500;
+      background: #ffffff; color: #1e293b; border: 1.5px solid rgba(0,0,0,0.18);
+      border-radius: 10px; padding: 6px 10px; font-size: 11.5px; font-weight: 900;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.25); cursor: pointer;
+    }
+    .gmap-badge {
+      position: absolute; bottom: 6px; right: 8px; z-index: 500;
+      background: rgba(255,255,255,0.9); color: #334155;
+      padding: 2px 7px; border-radius: 6px; font-size: 10px; font-weight: 800;
+      pointer-events: none;
+    }
+    .leaflet-control-attribution { display: none !important; }
 
     .store-panel {
       flex: 1; overflow-y: auto; padding: 10px 12px 80px; background: var(--bg);
@@ -148,7 +157,7 @@
       flex: 1; border: none; border-radius: 11px; padding: 9px 10px;
       font-size: 12.5px; font-weight: 900; cursor: pointer;
       display: flex; align-items: center; justify-content: center; gap: 5px;
-      text-decoration: none;
+      text-decoration: none; white-space: nowrap;
     }
     .act-btn.gmap {
       background: var(--sub); color: var(--text); border: 1px solid var(--border);
@@ -161,7 +170,6 @@
       background: linear-gradient(135deg, var(--sev-orange), #ea580c); color: #fff;
     }
 
-    /* 懸浮新增分店按鈕 */
     .fab-add {
       position: absolute; right: 14px; bottom: 16px; z-index: 30;
       border: none; border-radius: 999px; padding: 11px 16px;
@@ -170,22 +178,21 @@
       box-shadow: 0 8px 22px rgba(237, 28, 36, 0.45); cursor: pointer;
     }
 
-    /* 自訂地圖 7-11 圖標釘 */
+    /* 自訂 Google Map 上面嘅 7-11 圖標釘 */
     .sev-pin {
-      width: 34px; height: 34px; border-radius: 10px 10px 10px 2px;
+      width: 36px; height: 36px; border-radius: 11px 11px 11px 2px;
       transform: rotate(-45deg);
       background: #ffffff; border: 2.5px solid var(--sev-green);
-      box-shadow: 0 4px 10px rgba(0,0,0,0.4);
+      box-shadow: 0 4px 10px rgba(0,0,0,0.38);
       display: flex; align-items: center; justify-content: center;
     }
     .sev-pin.visited {
       background: #ecfdf5; border-color: #10b981;
-      box-shadow: 0 0 0 3px rgba(16,185,129,0.35), 0 4px 10px rgba(0,0,0,0.4);
+      box-shadow: 0 0 0 3px rgba(16,185,129,0.38), 0 4px 10px rgba(0,0,0,0.4);
     }
     .sev-pin-inner {
-      transform: rotate(45deg); font-weight: 900; font-size: 13px;
-      line-height: 1; letter-spacing: -0.5px;
-      color: var(--sev-red);
+      transform: rotate(45deg); font-weight: 900; font-size: 14px;
+      line-height: 1; letter-spacing: -0.5px; color: var(--sev-red);
       display: flex; flex-direction: column; align-items: center;
     }
     .sev-pin-bar {
@@ -263,8 +270,7 @@
   <div class="header">
     <div class="header-top">
       <div class="brand">
-        <!-- 內嵌高解像 SVG 7仔自在食專屬圖標 -->
-        <svg id="brandSvgLogo" class="brand-logo" viewBox="0 0 120 120" xmlns="http://www.w3.org/2000/svg">
+        <svg class="brand-logo" viewBox="0 0 120 120" xmlns="http://www.w3.org/2000/svg">
           <rect width="120" height="120" rx="28" fill="#008061"/>
           <rect x="10" y="10" width="100" height="100" rx="22" fill="#ffffff"/>
           <rect x="10" y="84" width="100" height="9" fill="#f58220"/>
@@ -272,21 +278,17 @@
           <path d="M32 26 H88 L82 40 H59 L47 78 H31 L45 40 H32 Z" fill="#ed1c24"/>
           <rect x="33" y="48" width="54" height="14" rx="4" fill="#008061"/>
           <text x="60" y="58.5" text-anchor="middle" font-family="Arial Black, sans-serif" font-weight="900" font-size="10.5" fill="#ffffff">ELEVEN</text>
-          <!-- 微波爐熱氣小徽章 -->
           <circle cx="88" cy="32" r="14" fill="#f58220"/>
           <rect x="80" y="26" width="16" height="12" rx="2.5" fill="#fff"/>
           <rect x="82" y="28" width="9" height="8" rx="1" fill="#0f172a"/>
-          <circle cx="93.5" cy="30" r="1.2" fill="#ed1c24"/>
-          <circle cx="93.5" cy="34" r="1.2" fill="#008061"/>
         </svg>
-        <div>
-          <div class="brand-title">7-Eleven 自在食全港挑戰</div>
-          <div class="brand-sub">小天專屬・微波爐＋熱水機分店地圖</div>
+        <div style="min-width:0;">
+          <div class="brand-title">7-Eleven 自在食挑戰</div>
+          <div class="brand-sub">小天專屬・微波爐＋熱水機地圖</div>
         </div>
       </div>
 
       <div class="header-btns">
-        <button class="pill-btn" onclick="openIconModal()">🎨 圖標</button>
         <button class="pill-btn" onclick="openHistoryModal()">📜 紀錄</button>
         <button class="pill-btn" id="themeBtn" onclick="toggleTheme()">☀️</button>
       </div>
@@ -295,7 +297,7 @@
     <div class="challenge-bar">
       <div class="ch-row">
         <span>🏆 已打卡：<b id="doneCountText" style="color:var(--sev-orange);">0</b> / <span id="totalStoreText">0</span> 間</span>
-        <span>⏳ 365日挑戰剩餘：<b id="daysLeftText" style="color:#38bdf8;">365</b> 日</span>
+        <span>⏳ 365日剩餘：<b id="daysLeftText" style="color:#38bdf8;">365</b> 日</span>
       </div>
       <div class="progress-track">
         <div class="progress-fill" id="progressFill"></div>
@@ -303,8 +305,7 @@
     </div>
   </div>
 
-  <!-- 地區與設備快速篩選 -->
-  <div class="filter-bar" id="filterBar">
+  <div class="filter-bar">
     <button class="chip active" onclick="setFilter('ALL', this)">🗺️ 全港有微波爐/熱水</button>
     <button class="chip" onclick="setFilter('屯門', this)">🏠 屯門區</button>
     <button class="chip" onclick="setFilter('荃灣', this)">🎒 荃灣區</button>
@@ -315,11 +316,15 @@
   </div>
 
   <div class="main-stage">
-    <div id="map"></div>
+    <div class="map-box">
+      <div id="map"></div>
+      <button class="gmap-layer-btn" id="layerSwitchBtn" onclick="toggleGoogleLayer()">🛰️ 衛星圖</button>
+      <div class="gmap-badge">Google Maps 香港地圖</div>
+    </div>
 
     <div class="store-panel">
       <div class="section-head">
-        <span id="listTitleText">📍 自助微波爐＋熱水機 7仔清單</span>
+        <span>📍 自助微波爐＋熱水機 7仔清單</span>
         <span style="cursor:pointer;color:var(--sev-orange);" onclick="locateMe()">🎯 定位我附近</span>
       </div>
       <div id="storeList"></div>
@@ -368,7 +373,7 @@
     </div>
 
     <label class="field-label">🍽️ 今日喺微波爐叮咗／食咗咩？（選填）</label>
-    <input type="text" id="foodNoteInput" class="text-inp" placeholder="例如：咖喱魚蛋＋叮叮肉醬意粉" />
+    <input type="text" id="foodNoteInput" class="text-inp" placeholder="例如：咖喱魚蛋＋叮叮意粉" />
 
     <div class="verify-box" id="verifyStatusBox">
       請上載「付款證明」及「7仔門口相」，系統會核對時間同付款紀錄是否吻合。
@@ -376,7 +381,7 @@
 
     <div class="modal-btns">
       <button class="m-btn sec" onclick="closeCheckin()">取消</button>
-      <button class="m-btn pri" id="confirmCheckinBtn" onclick="submitCheckin()">✅ 驗證並打卡</button>
+      <button class="m-btn pri" onclick="submitCheckin()">✅ 驗證並打卡</button>
     </div>
   </div>
 </div>
@@ -385,10 +390,10 @@
 <div class="modal-mask" id="addStoreModal" onclick="if(event.target===this)closeAddStoreModal()">
   <div class="modal-card">
     <div class="modal-title">➕ 新增隱藏版「有微波爐/熱水」7仔</div>
-    <div class="modal-sub">行過見到邊間 7仔有得自己叮嘢食，即刻用 GPS 加落你張私家地圖！</div>
+    <div class="modal-sub">行過見到邊間 7仔有得自己叮嘢食，即刻用 GPS 加落你張 Google Map！</div>
 
     <label class="field-label">分店名稱</label>
-    <input type="text" id="newStoreName" class="text-inp" placeholder="例如：7-Eleven 屯門某商場店" />
+    <input type="text" id="newStoreName" class="text-inp" placeholder="例如：7-Eleven 炮台山某街店" />
 
     <label class="field-label">地區分類</label>
     <select id="newStoreArea" class="text-inp">
@@ -400,7 +405,7 @@
     </select>
 
     <label class="field-label">地址 / 位置備註</label>
-    <input type="text" id="newStoreAddr" class="text-inp" placeholder="例如：地下 12 號舖（近巴士總站）" />
+    <input type="text" id="newStoreAddr" class="text-inp" placeholder="例如：地下 12 號舖（近巴士站）" />
 
     <div class="modal-btns">
       <button class="m-btn sec" onclick="closeAddStoreModal()">取消</button>
@@ -421,21 +426,7 @@
   </div>
 </div>
 
-<!-- 專屬 7仔 App 圖標下載彈窗 -->
-<div class="modal-mask" id="iconModal" onclick="if(event.target===this)closeIconModal()">
-  <div class="modal-card" style="text-align:center;">
-    <div class="modal-title">🎨 專屬 App 圖標 (icon.png)</div>
-    <div class="modal-sub">專為你打包 APK 設計嘅 512×512 高清三色微波爐 7仔圖標</div>
-    <canvas id="iconCanvas" width="512" height="512" style="width:170px;height:170px;border-radius:36px;box-shadow:0 10px 28px rgba(0,0,0,0.45);margin:8px auto;display:block;"></canvas>
-    <div class="modal-btns">
-      <button class="m-btn sec" onclick="closeIconModal()">關閉</button>
-      <button class="m-btn pri" onclick="downloadIconPng()">⬇️ 下載 icon.png</button>
-    </div>
-  </div>
-</div>
-
 <script>
-  // ====== 1. 全港精選配備「自助微波爐＋熱水機 / Hot Shot / 7CAFÉ」分店資料庫 ======
   const DEFAULT_STORES = [
     // 屯門區
     { id: "tm01", area: "屯門", name: "7-Eleven 屯門兆康站店", addr: "港鐵兆康站 SIK 8 號舖", lat: 22.4119, lng: 113.9786, equip: ["自助微波爐", "熱水機", "7CAFÉ"] },
@@ -456,7 +447,7 @@
     { id: "tw06", area: "荃灣", name: "7-Eleven 荃新天地 Citywalk 店", addr: "荃灣楊屋道1號荃新天地地下", lat: 22.3698, lng: 114.1142, equip: ["自助微波爐", "熱水機", "7CAFÉ"] },
     { id: "tw07", area: "荃灣", name: "7-Eleven 石圍角商場店", addr: "荃灣石圍角邨石圍角商場", lat: 22.3765, lng: 114.1243, equip: ["自助微波爐", "熱水機"] },
 
-    // 港島區 (東區 / 北角 / 炮台山 / 灣仔 / 中環 / 石澳)
+    // 港島區
     { id: "hk01", area: "港島", name: "7-Eleven 北角英皇道旗艦店", addr: "北角英皇道 (近新光/港鐵站出口)", lat: 22.2913, lng: 114.2005, equip: ["自助微波爐", "熱水機", "Hot Shot熱食"] },
     { id: "hk02", area: "港島", name: "7-Eleven 炮台山英皇道店", addr: "炮台山英皇道193號地下", lat: 22.2882, lng: 114.1937, equip: ["自助微波爐", "熱水機", "7CAFÉ"] },
     { id: "hk03", area: "港島", name: "7-Eleven 太古城中心概念店", addr: "鰂魚涌太古城中心地下", lat: 22.2861, lng: 114.2175, equip: ["自助微波爐", "熱水機", "自在食立食區"] },
@@ -467,7 +458,7 @@
     { id: "hk08", area: "港島", name: "7-Eleven 中環碼頭 5 號碼頭店", addr: "中環民光街中環渡輪碼頭", lat: 22.2869, lng: 114.1602, equip: ["自助微波爐", "熱水機"] },
     { id: "hk09", area: "港島", name: "7-Eleven 海洋公園站店", addr: "港鐵海洋公園站 OCP 舖", lat: 22.2487, lng: 114.1742, equip: ["自助微波爐", "熱水機", "Hot Shot熱食"] },
 
-    // 九龍及將軍澳 (藍田 / 觀塘 / 旺角 / 尖沙咀 / 康城)
+    // 九龍及將軍澳
     { id: "kl01", area: "九龍", name: "7-Eleven 藍田匯景廣場店", addr: "藍田港鐵站 / 匯景廣場 L3 (近巴士總站)", lat: 22.3069, lng: 114.2334, equip: ["自助微波爐", "熱水機", "Hot Shot熱食"] },
     { id: "kl02", area: "九龍", name: "7-Eleven 觀塘裕民坊 YM² 店", addr: "觀塘協和街33號裕民坊商場地下", lat: 22.3137, lng: 114.2254, equip: ["自助微波爐", "熱水機", "自在食專區"] },
     { id: "kl03", area: "九龍", name: "7-Eleven 尖沙咀天星碼頭店", addr: "尖沙咀天星碼頭 KP 舖 (近巴士總站)", lat: 22.2938, lng: 114.1688, equip: ["自助微波爐", "熱水機", "7CAFÉ"] },
@@ -476,7 +467,6 @@
     { id: "kl06", area: "九龍", name: "7-Eleven 日出康城 The LOHAS 店", addr: "將軍澳康城路1號 The LOHAS 康城", lat: 22.2957, lng: 114.2689, equip: ["自助微波爐", "熱水機", "7CAFÉ"] }
   ];
 
-  // ====== 2. 本地儲存狀態 (一年倒數 + 打卡紀錄 + 自訂新店) ======
   const STORAGE_KEY_RECORDS = "tin_711_records_v1";
   const STORAGE_KEY_CUSTOM = "tin_711_custom_stores_v1";
   const STORAGE_KEY_START = "tin_711_start_date_v1";
@@ -491,10 +481,13 @@
 
   let currentFilter = "ALL";
   let userPos = null;
+  let userCircle = null;
   let map = null;
   let markersLayer = null;
+  let googleStreetLayer = null;
+  let googleHybridLayer = null;
+  let isHybrid = false;
 
-  // 打卡表單暫存
   let activeStoreId = null;
   let selectedPayMethod = "實體收據";
   let receiptDataUrl = "";
@@ -505,23 +498,62 @@
     return [...DEFAULT_STORES, ...customStores];
   }
 
-  // ====== 3. 初始化 Leaflet 地圖與 7仔三色釘 ======
+  // ====== 直接使用正宗 Google Maps 香港繁體中文圖磚 (免 API Key、永不出水印) ======
   function initMap() {
-    map = L.map("map", { zoomControl: false }).setView([22.352, 114.125], 11);
-    L.tileLayer("https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png", {
-      attribution: "&copy; OpenStreetMap"
+    map = L.map("map", { zoomControl: false, attributionControl: false }).setView([22.318, 114.169], 11);
+
+    googleStreetLayer = L.tileLayer("https://{s}.google.com/vt/lyrs=m&hl=zh-TW&gl=HK&x={x}&y={y}&z={z}", {
+      maxZoom: 20,
+      subdomains: ["mt0", "mt1", "mt2", "mt3"]
     }).addTo(map);
+
+    googleHybridLayer = L.tileLayer("https://{s}.google.com/vt/lyrs=y&hl=zh-TW&gl=HK&x={x}&y={y}&z={z}", {
+      maxZoom: 20,
+      subdomains: ["mt0", "mt1", "mt2", "mt3"]
+    });
+
     L.control.zoom({ position: "bottomleft" }).addTo(map);
     markersLayer = L.layerGroup().addTo(map);
     refreshUI();
+
+    // 開 App 自動嘗試定位附近 7仔
+    if (navigator.geolocation) {
+      navigator.geolocation.getCurrentPosition(pos => {
+        userPos = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+        drawUserDot();
+        refreshUI();
+      }, () => {});
+    }
+  }
+
+  function toggleGoogleLayer() {
+    if (!map) return;
+    isHybrid = !isHybrid;
+    if (isHybrid) {
+      map.removeLayer(googleStreetLayer);
+      googleHybridLayer.addTo(map);
+      document.getElementById("layerSwitchBtn").textContent = "🗺️ 街道圖";
+    } else {
+      map.removeLayer(googleHybridLayer);
+      googleStreetLayer.addTo(map);
+      document.getElementById("layerSwitchBtn").textContent = "🛰️ 衛星圖";
+    }
+  }
+
+  function drawUserDot() {
+    if (!map || !userPos) return;
+    if (userCircle) map.removeLayer(userCircle);
+    userCircle = L.circleMarker([userPos.lat, userPos.lng], {
+      radius: 8, color: "#ffffff", weight: 2.5, fillColor: "#2563eb", fillOpacity: 1
+    }).addTo(map).bindPopup("📍 你目前嘅位置");
   }
 
   function createSevenPinIcon(isDone) {
     return L.divIcon({
       className: "",
-      iconSize: [34, 34],
-      iconAnchor: [17, 34],
-      popupAnchor: [0, -32],
+      iconSize: [36, 36],
+      iconAnchor: [18, 36],
+      popupAnchor: [0, -34],
       html: `
         <div class="sev-pin ${isDone ? 'visited' : ''}">
           <div class="sev-pin-inner">
@@ -553,7 +585,6 @@
     const doneIds = Object.keys(checkinRecords);
     const doneCount = doneIds.length;
 
-    // 更新一年倒數與進度條
     const elapsedDays = Math.floor((Date.now() - startDateTs) / 86400000);
     const daysLeft = Math.max(0, 365 - elapsedDays);
     document.getElementById("doneCountText").textContent = doneCount;
@@ -562,7 +593,6 @@
     const pct = all.length ? Math.min(100, Math.round((doneCount / all.length) * 100)) : 0;
     document.getElementById("progressFill").style.width = `${pct}%`;
 
-    // 篩選分店
     let filtered = all.filter(s => {
       const isDone = Boolean(checkinRecords[s.id]);
       if (currentFilter === "ALL") return true;
@@ -578,19 +608,18 @@
       filtered.sort((a, b) => a._dist - b._dist);
     }
 
-    // 更新地圖釘
     markersLayer.clearLayers();
     filtered.forEach(s => {
       const rec = checkinRecords[s.id];
       const marker = L.marker([s.lat, s.lng], { icon: createSevenPinIcon(Boolean(rec)) });
       const gmapUrl = buildGoogleMapsUrl(s);
       marker.bindPopup(`
-        <div style="font-family:-apple-system,sans-serif;min-width:190px;">
+        <div style="font-family:-apple-system,sans-serif;min-width:195px;">
           <div style="font-weight:900;font-size:14px;color:#0f172a;margin-bottom:3px;">${rec ? '✅ ' : ''}${s.name}</div>
           <div style="font-size:11.5px;color:#475569;margin-bottom:6px;">${s.addr}</div>
           <div style="font-size:11px;color:#008061;font-weight:800;margin-bottom:8px;">🔥 ${s.equip.join(" · ")}</div>
           <div style="display:flex;gap:6px;">
-            <a href="${gmapUrl}" target="_blank" style="flex:1;text-align:center;background:#f1f5f9;color:#0f172a;padding:6px;border-radius:8px;font-size:11.5px;font-weight:800;text-decoration:none;">Google Map</a>
+            <a href="${gmapUrl}" target="_blank" style="flex:1;text-align:center;background:#eff6ff;color:#1d4ed8;padding:6px;border-radius:8px;font-size:11.5px;font-weight:800;text-decoration:none;">Google導航</a>
             <button onclick="openCheckin('${s.id}')" style="flex:1;border:none;background:#008061;color:#fff;padding:6px;border-radius:8px;font-size:11.5px;font-weight:800;cursor:pointer;">${rec ? '睇紀錄' : '去打卡'}</button>
           </div>
         </div>
@@ -598,7 +627,6 @@
       markersLayer.addLayer(marker);
     });
 
-    // 更新下方列表
     const listEl = document.getElementById("storeList");
     if (filtered.length === 0) {
       listEl.innerHTML = `<div style="text-align:center;padding:26px;color:var(--muted);font-size:13px;font-weight:800;">呢個分類暫時未有分店，可以撳右下角「＋ 發現新微波爐 7仔」隨時加！</div>`;
@@ -639,7 +667,7 @@
   }
 
   function focusStoreOnMap(lat, lng) {
-    if (map) map.flyTo([lat, lng], 16, { duration: 0.6 });
+    if (map) map.flyTo([lat, lng], 17, { duration: 0.5 });
   }
 
   function setFilter(filterKey, btnEl) {
@@ -649,31 +677,26 @@
     refreshUI();
     const all = getAllStores().filter(s => filterKey === "ALL" || s.area === filterKey);
     if (all.length > 0 && map && filterKey !== "ALL" && filterKey !== "TODO" && filterKey !== "DONE") {
-      map.flyTo([all[0].lat, all[0].lng], 13, { duration: 0.6 });
+      map.flyTo([all[0].lat, all[0].lng], 14, { duration: 0.6 });
     }
   }
 
   function locateMe() {
     if (!navigator.geolocation) {
-      alert("你部手機瀏覽器未開定位權限");
+      alert("你部手機未開定位權限");
       return;
     }
     navigator.geolocation.getCurrentPosition(
       pos => {
         userPos = { lat: pos.coords.latitude, lng: pos.coords.longitude };
-        if (map) {
-          map.flyTo([userPos.lat, userPos.lng], 15);
-          L.circleMarker([userPos.lat, userPos.lng], {
-            radius: 8, color: "#ffffff", weight: 2, fillColor: "#3b82f6", fillOpacity: 1
-          }).addTo(map).bindPopup("📍 你目前嘅位置").openPopup();
-        }
+        drawUserDot();
+        if (map) map.flyTo([userPos.lat, userPos.lng], 16);
         refreshUI();
       },
-      () => alert("無法取得定位，請確認已開啟 GPS 位置權限")
+      () => alert("無法取得定位，請確認已開啟手機 GPS 位置權限")
     );
   }
 
-  // ====== 4. 嚴格打卡驗證系統 (收據/AlipayHK/PayMe + 時間核對 + 門口相) ======
   function nowHHMM() {
     const d = new Date();
     return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
@@ -734,14 +757,13 @@
   async function handleReceiptUpload(event) {
     const file = event.target.files[0];
     if (!file) return;
-    document.getElementById("receiptHint").textContent = "🔍 正在用 AI 掃描付款時間同金額...";
+    document.getElementById("receiptHint").textContent = "🔍 正在掃描付款時間同金額...";
     compressImageFile(file, async dataUrl => {
       receiptDataUrl = dataUrl;
       const prev = document.getElementById("receiptPreview");
       prev.src = dataUrl;
       prev.style.display = "inline-block";
 
-      // 執行本地 OCR 自動抓時間 (HH:MM) 與金額與關鍵字
       try {
         if (window.Tesseract) {
           const res = await Tesseract.recognize(dataUrl, "eng");
@@ -801,7 +823,7 @@
     const checks = [];
     const hasReceipt = Boolean(receiptDataUrl);
     const hasDoor = Boolean(doorDataUrl);
-    const timeOk = diff <= 60; // 付款時間同打卡時間相差 60 分鐘內先算對得上
+    const timeOk = diff <= 60;
     const amtOk = !isNaN(amount) && amount > 0;
 
     checks.push(hasReceipt
@@ -844,7 +866,6 @@
     try {
       localStorage.setItem(STORAGE_KEY_RECORDS, JSON.stringify(checkinRecords));
     } catch (e) {
-      // 萬一手機圖片太多爆 localStorage 容量，保留縮圖紀錄文字
       checkinRecords[activeStoreId].receiptImg = "";
       checkinRecords[activeStoreId].doorImg = "";
       localStorage.setItem(STORAGE_KEY_RECORDS, JSON.stringify(checkinRecords));
@@ -853,7 +874,6 @@
     refreshUI();
   }
 
-  // ====== 5. 用 GPS 新增自己發現嘅微波爐 7仔 ======
   function openAddStoreModal() { document.getElementById("addStoreModal").classList.add("open"); }
   function closeAddStoreModal() { document.getElementById("addStoreModal").classList.remove("open"); }
 
@@ -862,7 +882,7 @@
     const area = document.getElementById("newStoreArea").value;
     const addr = document.getElementById("newStoreAddr").value.trim() || "香港自訂打卡分店";
     if (!name) {
-      alert("請輸入分店名（例如：7-Eleven 荃灣某街店）");
+      alert("請輸入分店名");
       return;
     }
     const addWithCoords = (lat, lng) => {
@@ -896,14 +916,13 @@
     }
   }
 
-  // ====== 6. 打卡足跡紀念冊 ======
   function openHistoryModal() {
     const all = getAllStores();
     const list = Object.values(checkinRecords).reverse();
     document.getElementById("historySummarySub").textContent = `目前已征服 ${list.length} 間 7-Eleven 自在食分店`;
     const box = document.getElementById("historyListContainer");
     if (list.length === 0) {
-      box.innerHTML = `<div style="text-align:center;padding:24px;color:var(--muted);font-weight:800;">未有打卡紀錄，快啲去第一間 7仔叮嘢食打卡啦！</div>`;
+      box.innerHTML = `<div style="text-align:center;padding:24px;color:var(--muted);font-weight:800;">未有打卡紀錄，快啲去附近間 7仔叮嘢食打卡啦！</div>`;
     } else {
       box.innerHTML = list.map(r => {
         const st = all.find(s => s.id === r.storeId);
@@ -926,121 +945,6 @@
   }
   function closeHistoryModal() { document.getElementById("historyModal").classList.remove("open"); }
 
-  // ====== 7. 512x512 專屬 7仔微波爐 App 圖標生成器 (一鍵下載 icon.png) ======
-  function drawAppIcon512() {
-    const c = document.getElementById("iconCanvas");
-    const ctx = c.getContext("2d");
-    ctx.clearRect(0, 0, 512, 512);
-
-    // 外框墨綠底
-    const rRect = (x, y, w, h, r) => {
-      ctx.beginPath();
-      ctx.moveTo(x + r, y);
-      ctx.arcTo(x + w, y, x + w, y + h, r);
-      ctx.arcTo(x + w, y + h, x, y + h, r);
-      ctx.arcTo(x, y + h, x, y, r);
-      ctx.arcTo(x, y, x + w, y, r);
-      ctx.closePath();
-    };
-
-    const bgGrad = ctx.createLinearGradient(0, 0, 512, 512);
-    bgGrad.addColorStop(0, "#009973");
-    bgGrad.addColorStop(1, "#005c45");
-    rRect(0, 0, 512, 512, 112);
-    ctx.fillStyle = bgGrad;
-    ctx.fill();
-
-    // 內層白卡
-    rRect(44, 44, 424, 424, 84);
-    ctx.fillStyle = "#ffffff";
-    ctx.fill();
-
-    // 底部經典橙綠紅三色橫紋
-    ctx.save();
-    rRect(44, 44, 424, 424, 84);
-    ctx.clip();
-    ctx.fillStyle = "#f58220";
-    ctx.fillRect(44, 372, 424, 32);
-    ctx.fillStyle = "#008061";
-    ctx.fillRect(44, 404, 424, 32);
-    ctx.fillStyle = "#ed1c24";
-    ctx.fillRect(44, 436, 424, 32);
-    ctx.restore();
-
-    // 大紅橙漸變數字 7
-    const sevenGrad = ctx.createLinearGradient(140, 100, 340, 340);
-    sevenGrad.addColorStop(0, "#f58220");
-    sevenGrad.addColorStop(0.45, "#ed1c24");
-    sevenGrad.addColorStop(1, "#c8102e");
-    ctx.fillStyle = sevenGrad;
-    ctx.beginPath();
-    ctx.moveTo(136, 102);
-    ctx.lineTo(374, 102);
-    ctx.lineTo(350, 164);
-    ctx.lineTo(256, 164);
-    ctx.lineTo(204, 336);
-    ctx.lineTo(134, 336);
-    ctx.lineTo(194, 164);
-    ctx.lineTo(136, 164);
-    ctx.closePath();
-    ctx.fill();
-
-    // 中間綠底橫幅 "自在食"
-    rRect(132, 204, 248, 60, 16);
-    ctx.fillStyle = "#008061";
-    ctx.fill();
-    ctx.fillStyle = "#ffffff";
-    ctx.font = "900 36px 'PingFang HK', 'Noto Sans TC', sans-serif";
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    ctx.fillText("7・自在食", 256, 235);
-
-    // 右上角微波爐徽章
-    ctx.beginPath();
-    ctx.arc(386, 126, 62, 0, Math.PI * 2);
-    ctx.fillStyle = "#f58220";
-    ctx.fill();
-    ctx.lineWidth = 6;
-    ctx.strokeStyle = "#ffffff";
-    ctx.stroke();
-
-    rRect(348, 98, 76, 56, 10);
-    ctx.fillStyle = "#ffffff";
-    ctx.fill();
-    rRect(356, 106, 44, 40, 6);
-    ctx.fillStyle = "#0f172a";
-    ctx.fill();
-    // 微波爐發光熱波紋
-    ctx.strokeStyle = "#fbbf24";
-    ctx.lineWidth = 3.5;
-    ctx.beginPath();
-    ctx.moveTo(364, 126);
-    ctx.quadraticCurveTo(371, 118, 378, 126);
-    ctx.quadraticCurveTo(385, 134, 392, 126);
-    ctx.stroke();
-    // 按鈕
-    ctx.fillStyle = "#ed1c24";
-    ctx.beginPath(); ctx.arc(411, 116, 4.5, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = "#008061";
-    ctx.beginPath(); ctx.arc(411, 134, 4.5, 0, Math.PI * 2); ctx.fill();
-  }
-
-  function openIconModal() {
-    drawAppIcon512();
-    document.getElementById("iconModal").classList.add("open");
-  }
-  function closeIconModal() { document.getElementById("iconModal").classList.remove("open"); }
-
-  function downloadIconPng() {
-    drawAppIcon512();
-    const c = document.getElementById("iconCanvas");
-    const link = document.createElement("a");
-    link.download = "icon.png";
-    link.href = c.toDataURL("image/png");
-    link.click();
-  }
-
-  // ====== 8. 深色 / 白色模式切換 ======
   function toggleTheme() {
     const isLight = document.body.classList.toggle("light-mode");
     document.getElementById("themeBtn").textContent = isLight ? "🌙" : "☀️";
