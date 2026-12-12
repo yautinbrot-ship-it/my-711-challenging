@@ -39,7 +39,7 @@ jobs:
           mkdir -p android-app/app/src/main/res/mipmap-xxhdpi
           mkdir -p android-app/app/src/main/res/mipmap-xxxhdpi
 
-          # 把 index.html 複製進 App 內部資產目錄
+          # 1. 把 index.html 複製進 App 內部資產目錄
           if [ -f "index.html" ]; then
             cp index.html android-app/app/src/main/assets/index.html
           else
@@ -47,12 +47,36 @@ jobs:
             exit 1
           fi
 
-          # 處理 7仔圖標
-          if [ -f "icon.png" ]; then
-            python3 -c 'from PIL import Image; im=Image.open("icon.png").convert("RGBA"); [im.resize((s,s)).save(f"android-app/app/src/main/res/mipmap-{k}/ic_launcher{r}.png","PNG") for k,s in [("mdpi",48),("hdpi",72),("xhdpi",96),("xxhdpi",144),("xxxhdpi",192)] for r in ["","_round"]]'
-          else
-            echo "⚠️ 找不到 icon.png，使用默認圖標"
-          fi
+          # 2. 自動尋找倉庫內任何圖片作圖標（即使叫 .jpg / 其他名都識認），若完全無圖則自動畫 7仔三色圖標，永不報錯！
+          python3 - << 'PYEOF'
+          import os, glob
+          from PIL import Image, ImageDraw
+
+          candidates = ["icon.png", "icon.jpg", "icon.jpeg", "icon.webp"]
+          for ext in ("*.png", "*.jpg", "*.jpeg", "*.webp"):
+              candidates.extend(sorted(glob.glob(ext)))
+
+          img_path = next((p for p in candidates if os.path.isfile(p)), None)
+
+          if img_path:
+              print(f"✅ 找到圖標檔案: {img_path}")
+              im = Image.open(img_path).convert("RGBA")
+          else:
+              print("⚠️ 倉庫未放圖片，自動生成 7-Eleven 三色後備圖標")
+              im = Image.new("RGBA", (512, 512), (0, 128, 97, 255))
+              d = ImageDraw.Draw(im)
+              d.rounded_rectangle([36, 36, 476, 476], radius=80, fill=(255, 255, 255, 255))
+              d.rectangle([36, 370, 476, 405], fill=(245, 130, 32, 255))
+              d.rectangle([36, 405, 476, 440], fill=(0, 128, 97, 255))
+              d.rectangle([36, 440, 476, 476], fill=(237, 28, 36, 255))
+              d.polygon([(140, 110), (372, 110), (348, 175), (262, 175), (210, 345), (140, 345), (198, 175), (140, 175)], fill=(237, 28, 36, 255))
+
+          sizes = [("mdpi", 48), ("hdpi", 72), ("xhdpi", 96), ("xxhdpi", 144), ("xxxhdpi", 192)]
+          for folder, px in sizes:
+              resized = im.resize((px, px), Image.LANCZOS)
+              for suffix in ("", "_round"):
+                  resized.save(f"android-app/app/src/main/res/mipmap-{folder}/ic_launcher{suffix}.png", "PNG")
+          PYEOF
 
           echo "sdk.dir=$ANDROID_HOME" > android-app/local.properties
 
@@ -132,7 +156,7 @@ jobs:
               <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
               <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
               <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
-              
+
               <application
                   android:label="7-Eleven 自在食"
                   android:icon="@mipmap/ic_launcher"
