@@ -3,9 +3,10 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <title>小天 7-Eleven 全港自在食挑戰</title>
+  <title>小天 7-Eleven 自在食・一年全港打卡挑戰</title>
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
   <style>
     :root {
       --bg: #0f172a;
@@ -13,7 +14,7 @@
       --sub: #0b1120;
       --text: #f8fafc;
       --muted: #94a3b8;
-      --border: rgba(255, 255, 255, 0.1);
+      --border: rgba(255, 255, 255, 0.12);
       --sev-orange: #f58220;
       --sev-green: #008061;
       --sev-red: #ed1c24;
@@ -24,12 +25,12 @@
       --sub: #f8fafc;
       --text: #0f172a;
       --muted: #64748b;
-      --border: rgba(15, 23, 42, 0.1);
+      --border: rgba(15, 23, 42, 0.12);
     }
     * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
     html, body {
       margin: 0; padding: 0; width: 100%; height: 100%;
-      font-family: -apple-system, BlinkMacSystemFont, "PingFang HK", sans-serif;
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang HK", "Noto Sans TC", sans-serif;
       background: var(--bg); color: var(--text); overflow: hidden;
     }
 
@@ -39,42 +40,56 @@
     }
 
     .tri-stripe {
-      height: 5px; width: 100%; flex-shrink: 0;
+      height: 6px; width: 100%;
       background: linear-gradient(90deg, var(--sev-orange) 0% 33.3%, var(--sev-green) 33.3% 66.6%, var(--sev-red) 66.6% 100%);
+      flex-shrink: 0;
     }
 
     .header {
-      padding: 9px 12px 8px; background: var(--card); border-bottom: 1px solid var(--border);
-      flex-shrink: 0; z-index: 10;
+      padding: 10px 12px 8px; background: var(--card); border-bottom: 1px solid var(--border);
+      flex-shrink: 0; z-index: 20;
     }
-    .header-top { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
-    .brand { display: flex; align-items: center; gap: 8px; min-width: 0; }
-    .brand-logo { width: 34px; height: 34px; border-radius: 9px; flex-shrink: 0; }
-    .brand-title { font-size: 15px; font-weight: 900; line-height: 1.2; white-space: nowrap; }
+    .header-top {
+      display: flex; align-items: center; justify-content: space-between; gap: 6px;
+    }
+    .brand {
+      display: flex; align-items: center; gap: 8px; min-width: 0;
+    }
+    .brand-logo {
+      width: 36px; height: 36px; border-radius: 10px; flex-shrink: 0;
+      box-shadow: 0 3px 10px rgba(0, 128, 97, 0.3);
+    }
+    .brand-title { font-size: 15px; font-weight: 900; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .brand-sub { font-size: 11px; color: var(--muted); font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
     .header-btns { display: flex; gap: 5px; flex-shrink: 0; }
     .pill-btn {
       border: 1px solid var(--border); background: var(--sub); color: var(--text);
-      border-radius: 999px; padding: 5px 9px; font-size: 11.5px; font-weight: 800;
-      cursor: pointer; white-space: nowrap;
+      border-radius: 999px; padding: 6px 9px; font-size: 11.5px; font-weight: 800;
+      cursor: pointer; display: inline-flex; align-items: center; gap: 3px; white-space: nowrap;
     }
 
     .challenge-bar {
-      margin-top: 7px; background: var(--sub); border: 1px solid var(--border);
-      border-radius: 11px; padding: 7px 10px;
+      margin-top: 8px; background: var(--sub); border: 1px solid var(--border);
+      border-radius: 12px; padding: 8px 11px;
     }
-    .ch-row { display: flex; justify-content: space-between; font-size: 11.5px; font-weight: 800; margin-bottom: 4px; }
-    .progress-track { width: 100%; height: 7px; background: rgba(148,163,184,0.2); border-radius: 99px; overflow: hidden; }
+    .ch-row {
+      display: flex; justify-content: space-between; align-items: center;
+      font-size: 12px; font-weight: 800; margin-bottom: 5px;
+    }
+    .progress-track {
+      width: 100%; height: 8px; background: rgba(148,163,184,0.2);
+      border-radius: 999px; overflow: hidden;
+    }
     .progress-fill {
       height: 100%; width: 0%;
       background: linear-gradient(90deg, var(--sev-green), var(--sev-orange), var(--sev-red));
+      border-radius: 999px; transition: width 0.35s ease;
     }
 
     .filter-bar {
-      display: flex; gap: 6px; padding: 7px 12px; overflow-x: auto;
+      display: flex; gap: 6px; padding: 8px 12px; overflow-x: auto;
       background: var(--bg); border-bottom: 1px solid var(--border); flex-shrink: 0;
-      -webkit-overflow-scrolling: touch;
     }
     .filter-bar::-webkit-scrollbar { display: none; }
     .chip {
@@ -82,126 +97,169 @@
       padding: 5px 11px; border-radius: 999px; font-size: 12px; font-weight: 800;
       white-space: nowrap; cursor: pointer;
     }
-    .chip.active { background: var(--sev-green); color: #fff; border-color: var(--sev-green); }
+    .chip.active {
+      background: var(--sev-green); color: #fff; border-color: var(--sev-green);
+    }
 
     .main-stage { flex: 1; position: relative; overflow: hidden; display: flex; flex-direction: column; }
-    .map-box { position: relative; width: 100%; height: 48%; flex-shrink: 0; }
-    #map { width: 100%; height: 100%; z-index: 1; background: #e5e3df; transform: translateZ(0); }
+    .map-box { position: relative; width: 100%; height: 50%; flex-shrink: 0; }
+    #map { width: 100%; height: 100%; z-index: 1; background: #e5e3df; }
 
+    /* Google Map 圖層切換懸浮掣 */
     .gmap-layer-btn {
-      position: absolute; top: 9px; right: 9px; z-index: 400;
-      background: #ffffff; color: #0f172a; border: 1px solid rgba(0,0,0,0.2);
-      border-radius: 9px; padding: 5px 9px; font-size: 11.5px; font-weight: 900; cursor: pointer;
+      position: absolute; top: 10px; right: 10px; z-index: 500;
+      background: #ffffff; color: #1e293b; border: 1.5px solid rgba(0,0,0,0.18);
+      border-radius: 10px; padding: 6px 10px; font-size: 11.5px; font-weight: 900;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.25); cursor: pointer;
     }
-    .sync-pill {
-      position: absolute; top: 9px; left: 9px; z-index: 400;
-      background: #0f172a; color: #fff; border: 1px solid rgba(255,255,255,0.15);
-      border-radius: 999px; padding: 5px 10px; font-size: 11px; font-weight: 800; cursor: pointer;
+    .gmap-badge {
+      position: absolute; bottom: 6px; right: 8px; z-index: 500;
+      background: rgba(255,255,255,0.9); color: #334155;
+      padding: 2px 7px; border-radius: 6px; font-size: 10px; font-weight: 800;
+      pointer-events: none;
     }
     .leaflet-control-attribution { display: none !important; }
 
     .store-panel {
-      flex: 1; overflow-y: auto; padding: 9px 12px 72px; background: var(--bg);
-      -webkit-overflow-scrolling: touch; will-change: scroll-position;
+      flex: 1; overflow-y: auto; padding: 10px 12px 80px; background: var(--bg);
     }
     .section-head {
       display: flex; justify-content: space-between; align-items: center;
-      margin-bottom: 7px; font-size: 12px; font-weight: 900; color: var(--muted);
+      margin-bottom: 8px; font-size: 12.5px; font-weight: 900; color: var(--muted);
     }
     .store-card {
-      background: var(--card); border: 1px solid var(--border);
-      border-radius: 14px; padding: 10px 12px; margin-bottom: 8px;
-      contain: content;
+      background: var(--card); border: 1.5px solid var(--border);
+      border-radius: 16px; padding: 12px; margin-bottom: 10px;
+      transition: transform 0.12s ease, border-color 0.2s ease;
     }
-    .store-card.done { border-color: var(--sev-green); }
-    .st-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
-    .st-name { font-size: 14px; font-weight: 900; }
+    .store-card.done {
+      border-color: var(--sev-green);
+      background: linear-gradient(135deg, rgba(0,128,97,0.13), var(--card));
+    }
+    .st-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+    .st-name { font-size: 15px; font-weight: 900; display: flex; align-items: center; gap: 6px; }
     .st-dist-tag {
-      font-size: 11px; font-weight: 800; padding: 2px 8px; border-radius: 99px;
+      font-size: 11px; font-weight: 800; padding: 2px 8px; border-radius: 999px;
       background: rgba(245, 130, 32, 0.16); color: var(--sev-orange); white-space: nowrap;
     }
-    .st-addr { font-size: 11.5px; color: var(--muted); margin: 3px 0 7px; }
-    .equip-tags { display: flex; gap: 5px; margin-bottom: 8px; }
+    .st-addr { font-size: 12px; color: var(--muted); margin: 4px 0 8px; }
+    .equip-tags { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 10px; }
     .eq-badge {
-      font-size: 10.5px; font-weight: 800; padding: 2px 7px; border-radius: 6px;
+      font-size: 11px; font-weight: 800; padding: 3px 8px; border-radius: 7px;
       background: var(--sub); border: 1px solid var(--border);
     }
-    .eq-badge.micro { color: #fb923c; }
-    .eq-badge.water { color: #38bdf8; }
+    .eq-badge.micro { color: #fb923c; border-color: rgba(251,146,60,0.4); }
+    .eq-badge.water { color: #38bdf8; border-color: rgba(56,189,248,0.4); }
+    .eq-badge.eat { color: #34d399; border-color: rgba(52,211,153,0.4); }
 
     .st-actions { display: flex; gap: 8px; }
     .act-btn {
-      flex: 1; border: none; border-radius: 10px; padding: 8px;
-      font-size: 12px; font-weight: 900; cursor: pointer;
-      display: flex; align-items: center; justify-content: center; gap: 4px;
+      flex: 1; border: none; border-radius: 11px; padding: 9px 10px;
+      font-size: 12.5px; font-weight: 900; cursor: pointer;
+      display: flex; align-items: center; justify-content: center; gap: 5px;
       text-decoration: none; white-space: nowrap;
     }
-    .act-btn.gmap { background: var(--sub); color: var(--text); border: 1px solid var(--border); }
-    .act-btn.checkin { background: var(--sev-green); color: #fff; }
-    .act-btn.checked { background: var(--sev-orange); color: #fff; }
+    .act-btn.gmap {
+      background: var(--sub); color: var(--text); border: 1px solid var(--border);
+    }
+    .act-btn.checkin {
+      background: linear-gradient(135deg, var(--sev-green), #059669); color: #fff;
+      box-shadow: 0 4px 12px rgba(0, 128, 97, 0.35);
+    }
+    .act-btn.checked {
+      background: linear-gradient(135deg, var(--sev-orange), #ea580c); color: #fff;
+    }
 
     .fab-add {
-      position: absolute; right: 12px; bottom: 12px; z-index: 20;
-      border: none; border-radius: 999px; padding: 10px 14px;
-      background: var(--sev-red); color: #fff; font-size: 12.5px; font-weight: 900; cursor: pointer;
+      position: absolute; right: 14px; bottom: 16px; z-index: 30;
+      border: none; border-radius: 999px; padding: 11px 16px;
+      background: linear-gradient(135deg, var(--sev-red), var(--sev-orange));
+      color: #fff; font-size: 13px; font-weight: 900;
+      box-shadow: 0 8px 22px rgba(237, 28, 36, 0.45); cursor: pointer;
     }
 
-    /* 極輕量零陰影 7仔圓章釘 (完全唔食 GPU) */
-    .sev-dot {
-      width: 26px; height: 26px; border-radius: 50%;
+    /* 自訂 Google Map 上面嘅 7-11 圖標釘 */
+    .sev-pin {
+      width: 36px; height: 36px; border-radius: 11px 11px 11px 2px;
+      transform: rotate(-45deg);
       background: #ffffff; border: 2.5px solid var(--sev-green);
-      color: var(--sev-red); font-weight: 900; font-size: 13px;
-      display: flex; align-items: center; justify-content: center; line-height: 1;
+      box-shadow: 0 4px 10px rgba(0,0,0,0.38);
+      display: flex; align-items: center; justify-content: center;
     }
-    .sev-dot.done {
-      background: #10b981; border-color: #ffffff; color: #ffffff;
+    .sev-pin.visited {
+      background: #ecfdf5; border-color: #10b981;
+      box-shadow: 0 0 0 3px rgba(16,185,129,0.38), 0 4px 10px rgba(0,0,0,0.4);
+    }
+    .sev-pin-inner {
+      transform: rotate(45deg); font-weight: 900; font-size: 14px;
+      line-height: 1; letter-spacing: -0.5px; color: var(--sev-red);
+      display: flex; flex-direction: column; align-items: center;
+    }
+    .sev-pin-bar {
+      width: 18px; height: 3px; border-radius: 2px; margin-top: 1px;
+      background: linear-gradient(90deg, var(--sev-orange), var(--sev-green), var(--sev-red));
     }
 
-    /* 彈窗 (移除耗資源 blur) */
+    /* 彈窗系統 */
     .modal-mask {
       position: fixed; inset: 0; z-index: 1000;
-      background: rgba(0, 0, 0, 0.82);
+      background: rgba(0, 0, 0, 0.76); backdrop-filter: blur(5px);
       display: none; align-items: center; justify-content: center; padding: 14px;
     }
     .modal-mask.open { display: flex; }
     .modal-card {
-      width: 100%; max-width: 400px; max-height: 88dvh; overflow-y: auto;
+      width: 100%; max-width: 430px; max-height: 90dvh; overflow-y: auto;
       background: var(--card); color: var(--text);
-      border: 1px solid var(--border); border-radius: 20px; padding: 15px;
+      border: 1.5px solid var(--border); border-radius: 22px; padding: 16px;
+      box-shadow: 0 22px 50px rgba(0,0,0,0.65);
     }
-    .modal-title { font-size: 16.5px; font-weight: 900; margin-bottom: 3px; }
-    .modal-sub { font-size: 11.5px; color: var(--muted); margin-bottom: 11px; }
+    .modal-title { font-size: 17px; font-weight: 900; margin-bottom: 4px; }
+    .modal-sub { font-size: 12px; color: var(--muted); margin-bottom: 12px; }
 
-    .two-uploads { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; }
-    .up-tile {
-      border: 2px dashed var(--border); background: var(--sub);
-      border-radius: 14px; padding: 12px 6px; text-align: center;
-      position: relative; cursor: pointer; min-height: 140px;
-      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px;
+    .field-label { font-size: 12px; font-weight: 900; margin: 10px 0 5px; display: block; }
+    .pay-methods { display: grid; grid-template-columns: repeat(3, 1fr); gap: 7px; }
+    .pm-opt {
+      border: 1.5px solid var(--border); background: var(--sub); color: var(--text);
+      border-radius: 12px; padding: 9px 6px; text-align: center;
+      font-size: 12px; font-weight: 900; cursor: pointer;
     }
-    .up-tile.ok { border-style: solid; border-color: #10b981; }
-    .up-tile input[type="file"] { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; }
-    .up-icon { font-size: 26px; }
-    .up-title { font-size: 12px; font-weight: 900; }
-    .up-desc { font-size: 10.5px; color: var(--muted); font-weight: 700; }
-    .tile-thumb { width: 100%; height: 80px; object-fit: cover; border-radius: 8px; display: none; }
-
-    .auto-status {
-      margin-top: 11px; padding: 10px; border-radius: 12px;
-      background: var(--sub); border: 1px solid var(--border);
-      font-size: 12px; font-weight: 800; line-height: 1.5;
+    .pm-opt.active {
+      border-color: var(--sev-orange); background: rgba(245, 130, 32, 0.18); color: var(--sev-orange);
     }
-    .v-ok { color: #10b981; }
-    .v-wait { color: #38bdf8; }
-    .v-err { color: #f87171; }
 
-    .modal-btns { display: flex; gap: 8px; margin-top: 12px; }
+    .upload-box {
+      border: 1.5px dashed var(--border); background: var(--sub);
+      border-radius: 14px; padding: 10px; text-align: center; position: relative;
+      cursor: pointer; overflow: hidden;
+    }
+    .upload-box input[type="file"] {
+      position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; height: 100%;
+    }
+    .preview-img {
+      max-height: 120px; max-width: 100%; border-radius: 10px; margin-top: 6px; display: none;
+    }
+
+    .input-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .text-inp {
+      width: 100%; border: 1.5px solid var(--border); background: var(--sub); color: var(--text);
+      border-radius: 11px; padding: 9px 10px; font-size: 13.5px; font-weight: 800; outline: none;
+    }
+
+    .verify-box {
+      margin-top: 10px; padding: 10px; border-radius: 12px;
+      background: var(--sub); border: 1px solid var(--border); font-size: 12px; line-height: 1.5;
+    }
+    .v-ok { color: #10b981; font-weight: 900; }
+    .v-warn { color: #f59e0b; font-weight: 900; }
+    .v-err { color: #ef4444; font-weight: 900; }
+
+    .modal-btns { display: flex; gap: 8px; margin-top: 14px; }
     .m-btn {
-      flex: 1; border: none; border-radius: 11px; padding: 11px;
-      font-size: 13px; font-weight: 900; cursor: pointer;
+      flex: 1; border: none; border-radius: 12px; padding: 11px;
+      font-size: 13.5px; font-weight: 900; cursor: pointer;
     }
     .m-btn.sec { background: #334155; color: #f1f5f9; }
-    .m-btn.pri { background: var(--sev-green); color: #fff; }
+    .m-btn.pri { background: linear-gradient(135deg, var(--sev-green), #059669); color: #fff; }
   </style>
 </head>
 <body>
@@ -213,17 +271,20 @@
     <div class="header-top">
       <div class="brand">
         <svg class="brand-logo" viewBox="0 0 120 120" xmlns="http://www.w3.org/2000/svg">
-          <rect width="120" height="120" rx="26" fill="#008061"/>
-          <rect x="10" y="10" width="100" height="100" rx="20" fill="#ffffff"/>
+          <rect width="120" height="120" rx="28" fill="#008061"/>
+          <rect x="10" y="10" width="100" height="100" rx="22" fill="#ffffff"/>
           <rect x="10" y="84" width="100" height="9" fill="#f58220"/>
           <rect x="10" y="93" width="100" height="9" fill="#008061"/>
           <path d="M32 26 H88 L82 40 H59 L47 78 H31 L45 40 H32 Z" fill="#ed1c24"/>
           <rect x="33" y="48" width="54" height="14" rx="4" fill="#008061"/>
           <text x="60" y="58.5" text-anchor="middle" font-family="Arial Black, sans-serif" font-weight="900" font-size="10.5" fill="#ffffff">ELEVEN</text>
+          <circle cx="88" cy="32" r="14" fill="#f58220"/>
+          <rect x="80" y="26" width="16" height="12" rx="2.5" fill="#fff"/>
+          <rect x="82" y="28" width="9" height="8" rx="1" fill="#0f172a"/>
         </svg>
         <div style="min-width:0;">
           <div class="brand-title">7-Eleven 自在食挑戰</div>
-          <div class="brand-sub" id="subStatusText">120Hz 極速流暢模式・有微波爐/熱水</div>
+          <div class="brand-sub">小天專屬・微波爐＋熱水機地圖</div>
         </div>
       </div>
 
@@ -235,8 +296,8 @@
 
     <div class="challenge-bar">
       <div class="ch-row">
-        <span>🏆 已征服：<b id="doneCountText" style="color:var(--sev-orange);">0</b> / <span id="totalStoreText">0</span> 間</span>
-        <span>⏳ 剩餘：<b id="daysLeftText" style="color:#38bdf8;">365</b> 日</span>
+        <span>🏆 已打卡：<b id="doneCountText" style="color:var(--sev-orange);">0</b> / <span id="totalStoreText">0</span> 間</span>
+        <span>⏳ 365日剩餘：<b id="daysLeftText" style="color:#38bdf8;">365</b> 日</span>
       </div>
       <div class="progress-track">
         <div class="progress-fill" id="progressFill"></div>
@@ -245,73 +306,119 @@
   </div>
 
   <div class="filter-bar">
-    <button class="chip active" onclick="setFilter('NEAR', this)">📍 附近最近</button>
-    <button class="chip" onclick="setFilter('屯門', this)">🏠 屯門</button>
-    <button class="chip" onclick="setFilter('荃灣', this)">🎒 荃灣/葵青</button>
-    <button class="chip" onclick="setFilter('港島', this)">🚋 港島</button>
-    <button class="chip" onclick="setFilter('九龍', this)">🏙️ 九龍</button>
-    <button class="chip" onclick="setFilter('新界', this)">⛰️ 新界其他</button>
+    <button class="chip active" onclick="setFilter('ALL', this)">🗺️ 全港有微波爐/熱水</button>
+    <button class="chip" onclick="setFilter('屯門', this)">🏠 屯門區</button>
+    <button class="chip" onclick="setFilter('荃灣', this)">🎒 荃灣區</button>
+    <button class="chip" onclick="setFilter('港島', this)">🚋 港島(東區/灣仔/中環)</button>
+    <button class="chip" onclick="setFilter('九龍', this)">🏙️ 九龍(觀塘/藍田/旺角)</button>
+    <button class="chip" onclick="setFilter('TODO', this)">🎯 未打卡</button>
     <button class="chip" onclick="setFilter('DONE', this)">✅ 已完成</button>
   </div>
 
   <div class="main-stage">
     <div class="map-box">
       <div id="map"></div>
-      <div class="sync-pill" id="syncPill" onclick="syncAllHKSevenEleven()">🔄 載入更多全港分店</div>
-      <button class="gmap-layer-btn" id="layerSwitchBtn" onclick="toggleGoogleLayer()">🛰️ 衛星</button>
+      <button class="gmap-layer-btn" id="layerSwitchBtn" onclick="toggleGoogleLayer()">🛰️ 衛星圖</button>
+      <div class="gmap-badge">Google Maps 香港地圖</div>
     </div>
 
     <div class="store-panel">
       <div class="section-head">
-        <span id="listHeaderLabel">📍 附近有微波爐/熱水 7仔</span>
-        <span style="cursor:pointer;color:var(--sev-orange);" onclick="locateMe()">🎯 定位我</span>
+        <span>📍 自助微波爐＋熱水機 7仔清單</span>
+        <span style="cursor:pointer;color:var(--sev-orange);" onclick="locateMe()">🎯 定位我附近</span>
       </div>
       <div id="storeList"></div>
     </div>
 
-    <button class="fab-add" onclick="quickPinHere()">＋ 即時釘低呢間</button>
+    <button class="fab-add" onclick="openAddStoreModal()">＋ 發現新微波爐 7仔</button>
   </div>
 </div>
 
-<!-- 零打字・上傳即自動檢查完成 -->
+<!-- 打卡驗證彈窗 -->
 <div class="modal-mask" id="checkinModal" onclick="if(event.target===this)closeCheckin()">
   <div class="modal-card">
-    <div class="modal-title" id="ckStoreName">7-Eleven 打卡</div>
-    <div class="modal-sub">唔使填字！上傳兩張相自動核對時間與付款即完成</div>
+    <div class="modal-title" id="ckStoreName">打卡分店</div>
+    <div class="modal-sub" id="ckStoreAddr">地址</div>
 
-    <div class="two-uploads">
-      <div class="up-tile" id="payTile">
-        <img id="receiptPreview" class="tile-thumb" />
-        <div class="up-icon" id="payIcon">🧾</div>
-        <div class="up-title" id="payTitle">1. 付款證明</div>
-        <div class="up-desc" id="payDesc">收據 / 支付寶 / PayMe</div>
-        <input type="file" accept="image/*" onchange="onUploadPayProof(event)" />
+    <label class="field-label">1️⃣ 選擇你用嘅付款方式（只限呢三種）</label>
+    <div class="pay-methods">
+      <div class="pm-opt active" data-pm="實體收據" onclick="pickPayMethod('實體收據', this)">🧾 7仔收據</div>
+      <div class="pm-opt" data-pm="AlipayHK" onclick="pickPayMethod('AlipayHK', this)">💙 支付寶截圖</div>
+      <div class="pm-opt" data-pm="PayMe" onclick="pickPayMethod('PayMe', this)">❤️ PayMe截圖</div>
+    </div>
+
+    <label class="field-label">2️⃣ 上載收據 / AlipayHK / PayMe 付款截圖（自動掃描時間與金額）</label>
+    <div class="upload-box">
+      <div style="font-size:12.5px;font-weight:800;" id="receiptHint">📸 點擊揀選截圖或影收據</div>
+      <input type="file" accept="image/*" onchange="handleReceiptUpload(event)" />
+      <img id="receiptPreview" class="preview-img" />
+    </div>
+
+    <div class="input-row" style="margin-top:8px;">
+      <div>
+        <label class="field-label">付款時間（須與現在吻合）</label>
+        <input type="time" id="payTimeInput" class="text-inp" onchange="validateCheckinState()" />
       </div>
-
-      <div class="up-tile" id="doorTile">
-        <img id="doorPreview" class="tile-thumb" />
-        <div class="up-icon" id="doorIcon">🏪</div>
-        <div class="up-title" id="doorTitle">2. 7仔門口相</div>
-        <div class="up-desc" id="doorDesc">即場影門口招牌</div>
-        <input type="file" accept="image/*" capture="environment" onchange="onUploadDoorPhoto(event)" />
+      <div>
+        <label class="field-label">消費金額 (HK$)</label>
+        <input type="number" step="0.1" id="payAmountInput" class="text-inp" placeholder="例如 16.0" oninput="validateCheckinState()" />
       </div>
     </div>
 
-    <div class="auto-status" id="autoStatusBox">
-      👆 上傳「付款圖」同「門口相」，齊晒兩張即自動完成！
+    <label class="field-label">3️⃣ 影低呢間 7-Eleven 門口實景相（必備！）</label>
+    <div class="upload-box">
+      <div style="font-size:12.5px;font-weight:800;" id="doorHint">🏪 點擊即場影 7仔門口相</div>
+      <input type="file" accept="image/*" capture="environment" onchange="handleDoorUpload(event)" />
+      <img id="doorPreview" class="preview-img" />
+    </div>
+
+    <label class="field-label">🍽️ 今日喺微波爐叮咗／食咗咩？（選填）</label>
+    <input type="text" id="foodNoteInput" class="text-inp" placeholder="例如：咖喱魚蛋＋叮叮意粉" />
+
+    <div class="verify-box" id="verifyStatusBox">
+      請上載「付款證明」及「7仔門口相」，系統會核對時間同付款紀錄是否吻合。
     </div>
 
     <div class="modal-btns">
-      <button class="m-btn sec" onclick="closeCheckin()">關閉</button>
+      <button class="m-btn sec" onclick="closeCheckin()">取消</button>
+      <button class="m-btn pri" onclick="submitCheckin()">✅ 驗證並打卡</button>
     </div>
   </div>
 </div>
 
-<!-- 紀錄彈窗 -->
+<!-- 新增自訂 7-Eleven 分店彈窗 -->
+<div class="modal-mask" id="addStoreModal" onclick="if(event.target===this)closeAddStoreModal()">
+  <div class="modal-card">
+    <div class="modal-title">➕ 新增隱藏版「有微波爐/熱水」7仔</div>
+    <div class="modal-sub">行過見到邊間 7仔有得自己叮嘢食，即刻用 GPS 加落你張 Google Map！</div>
+
+    <label class="field-label">分店名稱</label>
+    <input type="text" id="newStoreName" class="text-inp" placeholder="例如：7-Eleven 炮台山某街店" />
+
+    <label class="field-label">地區分類</label>
+    <select id="newStoreArea" class="text-inp">
+      <option value="屯門">屯門</option>
+      <option value="荃灣">荃灣</option>
+      <option value="港島">港島</option>
+      <option value="九龍">九龍</option>
+      <option value="新界其他">新界其他</option>
+    </select>
+
+    <label class="field-label">地址 / 位置備註</label>
+    <input type="text" id="newStoreAddr" class="text-inp" placeholder="例如：地下 12 號舖（近巴士站）" />
+
+    <div class="modal-btns">
+      <button class="m-btn sec" onclick="closeAddStoreModal()">取消</button>
+      <button class="m-btn pri" onclick="saveCustomStore()">📍 用我目前位置新增</button>
+    </div>
+  </div>
+</div>
+
+<!-- 打卡紀念冊彈窗 -->
 <div class="modal-mask" id="historyModal" onclick="if(event.target===this)closeHistoryModal()">
   <div class="modal-card">
-    <div class="modal-title">📜 已征服 7-Eleven 紀錄</div>
-    <div class="modal-sub" id="historySummarySub"></div>
+    <div class="modal-title">📜 我的一年 7仔自在食打卡簿</div>
+    <div class="modal-sub" id="historySummarySub">記錄晒每一間叮過嘢食嘅足跡</div>
     <div id="historyListContainer"></div>
     <div class="modal-btns">
       <button class="m-btn pri" onclick="closeHistoryModal()">返回地圖</button>
@@ -320,88 +427,59 @@
 </div>
 
 <script>
-  // 精選全港各大區有微波爐/熱水機/7CAFÉ/HotShot 重點分店 (秒開零卡頓)
-  const SEED_STORES = [
-    { id: "s_hk01", name: "7-Eleven 炮台山英皇道193號店", addr: "炮台山英皇道193號", lat: 22.2882, lng: 114.1937, area: "港島" },
-    { id: "s_hk02", name: "7-Eleven 炮台山電氣道城市花園店", addr: "炮台山電氣道233號", lat: 22.2896, lng: 114.1943, area: "港島" },
-    { id: "s_hk03", name: "7-Eleven 北角英皇道旗艦店", addr: "北角英皇道395號", lat: 22.2913, lng: 114.2005, area: "港島" },
-    { id: "s_hk04", name: "7-Eleven 北角馬寶道華匯店", addr: "北角馬寶道28號", lat: 22.2921, lng: 114.2001, area: "港島" },
-    { id: "s_hk05", name: "7-Eleven 北角健威坊店", addr: "北角英皇道560號健威坊", lat: 22.2917, lng: 114.2065, area: "港島" },
-    { id: "s_hk06", name: "7-Eleven 鰂魚涌海光街店", addr: "鰂魚涌海光街13號", lat: 22.2877, lng: 114.2121, area: "港島" },
-    { id: "s_hk07", name: "7-Eleven 太古城中心概念店", addr: "太古城中心地下", lat: 22.2861, lng: 114.2175, area: "港島" },
-    { id: "s_hk08", name: "7-Eleven 西灣河太安樓店", addr: "西灣河太安樓地下", lat: 22.2825, lng: 114.2219, area: "港島" },
-    { id: "s_hk09", name: "7-Eleven 筲箕灣愛東商場店", addr: "筲箕灣愛東商場地下", lat: 22.2804, lng: 114.2286, area: "港島" },
-    { id: "s_hk10", name: "7-Eleven 柴灣新翠商場店", addr: "柴灣新翠商場地下", lat: 22.2643, lng: 114.2368, area: "港島" },
-    { id: "s_hk11", name: "7-Eleven 小西灣藍灣廣場店", addr: "小西灣道28號", lat: 22.2662, lng: 114.2504, area: "港島" },
-    { id: "s_hk12", name: "7-Eleven 石澳巴士總站旁店", addr: "石澳村道", lat: 22.2305, lng: 114.2517, area: "港島" },
-    { id: "s_hk13", name: "7-Eleven 天后英皇道店", addr: "天后英皇道14號", lat: 22.2829, lng: 114.1922, area: "港島" },
-    { id: "s_hk14", name: "7-Eleven 銅鑼灣怡和街店", addr: "銅鑼灣怡和街1號", lat: 22.2798, lng: 114.1852, area: "港島" },
-    { id: "s_hk15", name: "7-Eleven 灣仔軒尼詩道店", addr: "灣仔軒尼詩道145號", lat: 22.2776, lng: 114.1733, area: "港島" },
-    { id: "s_hk16", name: "7-Eleven 灣仔港灣道會展店", addr: "灣仔港灣道26號", lat: 22.2805, lng: 114.1752, area: "港島" },
-    { id: "s_hk17", name: "7-Eleven 金鐘海富中心店", addr: "金鐘海富中心", lat: 22.2794, lng: 114.1654, area: "港島" },
-    { id: "s_hk18", name: "7-Eleven 中環香港站 IFC 店", addr: "港鐵香港站大堂", lat: 22.2849, lng: 114.1582, area: "港島" },
-    { id: "s_hk19", name: "7-Eleven 中環 5 號碼頭店", addr: "中環渡輪碼頭", lat: 22.2869, lng: 114.1602, area: "港島" },
-    { id: "s_hk20", name: "7-Eleven 海洋公園站店", addr: "港鐵海洋公園站", lat: 22.2487, lng: 114.1742, area: "港島" },
+  const DEFAULT_STORES = [
+    // 屯門區
+    { id: "tm01", area: "屯門", name: "7-Eleven 屯門兆康站店", addr: "港鐵兆康站 SIK 8 號舖", lat: 22.4119, lng: 113.9786, equip: ["自助微波爐", "熱水機", "7CAFÉ"] },
+    { id: "tm02", area: "屯門", name: "7-Eleven 兆康商場店", addr: "屯門兆康苑商場地下", lat: 22.4111, lng: 113.9769, equip: ["自助微波爐", "熱水機"] },
+    { id: "tm03", area: "屯門", name: "7-Eleven 屯門市廣場店", addr: "屯門市廣場一期地下", lat: 22.3929, lng: 113.9765, equip: ["自助微波爐", "熱水機", "Hot Shot熱食"] },
+    { id: "tm04", area: "屯門", name: "7-Eleven V city / 屯門站店", addr: "港鐵屯門站 TUM 號舖", lat: 22.3953, lng: 113.9732, equip: ["自助微波爐", "熱水機", "7CAFÉ"] },
+    { id: "tm05", area: "屯門", name: "7-Eleven 菁田邨 / 和田邨店", addr: "屯門第54區菁田商場地下", lat: 22.4188, lng: 113.9718, equip: ["自助微波爐", "熱水機", "自在食專區"] },
+    { id: "tm06", area: "屯門", name: "7-Eleven 屯門碼頭海趣坊店", addr: "屯門湖翠路海趣坊商場", lat: 22.3728, lng: 113.9664, equip: ["自助微波爐", "熱水機", "Hot Shot熱食"] },
+    { id: "tm07", area: "屯門", name: "7-Eleven 良景廣場店", addr: "屯門田景路31號良景廣場地下", lat: 22.4067, lng: 113.9635, equip: ["自助微波爐", "熱水機"] },
+    { id: "tm08", area: "屯門", name: "7-Eleven 屯門轉車站店", addr: "屯門公路轉車站(往市區方向)", lat: 22.3627, lng: 114.0147, equip: ["自助微波爐", "熱水機"] },
 
-    { id: "s_tm01", name: "7-Eleven 屯門兆康站店", addr: "港鐵兆康站 SIK 8 號舖", lat: 22.4119, lng: 113.9786, area: "屯門" },
-    { id: "s_tm02", name: "7-Eleven 兆康苑商場店", addr: "屯門兆康商場地下", lat: 22.4111, lng: 113.9769, area: "屯門" },
-    { id: "s_tm03", name: "7-Eleven 菁田邨商場店", addr: "屯門第54區菁田商場", lat: 22.4188, lng: 113.9718, area: "屯門" },
-    { id: "s_tm04", name: "7-Eleven 和田邨商場店", addr: "屯門第54區和田商場", lat: 22.4162, lng: 113.9689, area: "屯門" },
-    { id: "s_tm05", name: "7-Eleven 欣田邨商場店", addr: "屯門欣田商場地下", lat: 22.4145, lng: 113.9754, area: "屯門" },
-    { id: "s_tm06", name: "7-Eleven 屯門市廣場一期店", addr: "屯門市廣場一期地下", lat: 22.3929, lng: 113.9765, area: "屯門" },
-    { id: "s_tm07", name: "7-Eleven V city / 屯門站店", addr: "港鐵屯門站大堂", lat: 22.3953, lng: 113.9732, area: "屯門" },
-    { id: "s_tm08", name: "7-Eleven 良景廣場店", addr: "屯門良景廣場地下", lat: 22.4067, lng: 113.9635, area: "屯門" },
-    { id: "s_tm09", name: "7-Eleven 大興商場店", addr: "屯門大興邨商場", lat: 22.4033, lng: 113.9708, area: "屯門" },
-    { id: "s_tm10", name: "7-Eleven 蝴蝶廣場店", addr: "屯門蝴蝶廣場", lat: 22.3762, lng: 113.9628, area: "屯門" },
-    { id: "s_tm11", name: "7-Eleven 屯門碼頭海趣坊店", addr: "屯門海趣坊商場", lat: 22.3728, lng: 113.9664, area: "屯門" },
-    { id: "s_tm12", name: "7-Eleven 置樂花園店", addr: "屯門青海圍置樂花園", lat: 22.3879, lng: 113.9803, area: "屯門" },
-    { id: "s_tm13", name: "7-Eleven 屯門公路轉車站店", addr: "屯門公路轉車站", lat: 22.3627, lng: 114.0147, area: "屯門" },
+    // 荃灣區
+    { id: "tw01", area: "荃灣", name: "7-Eleven 荃灣街市街店", addr: "荃灣街市街 (近千色匯/麥當勞)", lat: 22.3712, lng: 114.1173, equip: ["自助微波爐", "熱水機", "7CAFÉ"] },
+    { id: "tw02", area: "荃灣", name: "7-Eleven 荃灣西站 / 如心廣場店", addr: "港鐵荃灣西站 TWW 舖 (近巴士總站)", lat: 22.3686, lng: 114.1102, equip: ["自助微波爐", "熱水機", "自在食吧檯"] },
+    { id: "tw03", area: "荃灣", name: "7-Eleven 海之戀商場店", addr: "荃灣大河道100號海之戀商場地下", lat: 22.3694, lng: 114.1112, equip: ["自助微波爐", "熱水機", "Hot Shot熱食"] },
+    { id: "tw04", area: "荃灣", name: "7-Eleven 愉景新城 D・PARK 店", addr: "荃灣青山公路398號愉景新城 L1", lat: 22.3759, lng: 114.1118, equip: ["自助微波爐", "熱水機", "座位區"] },
+    { id: "tw05", area: "荃灣", name: "7-Eleven 福來邨永嘉樓旁店", addr: "荃灣曹公街 / 海壩街交界", lat: 22.3738, lng: 114.1136, equip: ["自助微波爐", "熱水機"] },
+    { id: "tw06", area: "荃灣", name: "7-Eleven 荃新天地 Citywalk 店", addr: "荃灣楊屋道1號荃新天地地下", lat: 22.3698, lng: 114.1142, equip: ["自助微波爐", "熱水機", "7CAFÉ"] },
+    { id: "tw07", area: "荃灣", name: "7-Eleven 石圍角商場店", addr: "荃灣石圍角邨石圍角商場", lat: 22.3765, lng: 114.1243, equip: ["自助微波爐", "熱水機"] },
 
-    { id: "s_tw01", name: "7-Eleven 荃灣街市街店", addr: "荃灣街市街近麥當勞", lat: 22.3712, lng: 114.1173, area: "荃灣" },
-    { id: "s_tw02", name: "7-Eleven 荃灣西站 / 如心店", addr: "港鐵荃灣西站大堂", lat: 22.3686, lng: 114.1102, area: "荃灣" },
-    { id: "s_tw03", name: "7-Eleven 海之戀商場店", addr: "荃灣海之戀商場地下", lat: 22.3694, lng: 114.1112, area: "荃灣" },
-    { id: "s_tw04", name: "7-Eleven 愉景新城 D・PARK 店", addr: "荃灣愉景新城 L1", lat: 22.3759, lng: 114.1118, area: "荃灣" },
-    { id: "s_tw05", name: "7-Eleven 福來邨曹公街店", addr: "荃灣曹公街福來邨旁", lat: 22.3738, lng: 114.1136, area: "荃灣" },
-    { id: "s_tw06", name: "7-Eleven 荃新天地 Citywalk 店", addr: "荃灣楊屋道1號", lat: 22.3698, lng: 114.1142, area: "荃灣" },
-    { id: "s_tw07", name: "7-Eleven 港鐵荃灣站南豐店", addr: "荃灣站連通道", lat: 22.3735, lng: 114.1179, area: "荃灣" },
-    { id: "s_tw08", name: "7-Eleven 石圍角商場店", addr: "荃灣石圍角邨商場", lat: 22.3765, lng: 114.1243, area: "荃灣" },
-    { id: "s_tw09", name: "7-Eleven 梨木樹商場店", addr: "荃灣梨木樹邨商場", lat: 22.3782, lng: 114.1361, area: "荃灣" },
-    { id: "s_tw10", name: "7-Eleven 青衣城店", addr: "港鐵青衣站青衣城", lat: 22.3585, lng: 114.1072, area: "荃灣" },
-    { id: "s_tw11", name: "7-Eleven 葵涌廣場店", addr: "葵芳葵涌廣場地下", lat: 22.3578, lng: 114.1274, area: "荃灣" },
+    // 港島區
+    { id: "hk01", area: "港島", name: "7-Eleven 北角英皇道旗艦店", addr: "北角英皇道 (近新光/港鐵站出口)", lat: 22.2913, lng: 114.2005, equip: ["自助微波爐", "熱水機", "Hot Shot熱食"] },
+    { id: "hk02", area: "港島", name: "7-Eleven 炮台山英皇道店", addr: "炮台山英皇道193號地下", lat: 22.2882, lng: 114.1937, equip: ["自助微波爐", "熱水機", "7CAFÉ"] },
+    { id: "hk03", area: "港島", name: "7-Eleven 太古城中心概念店", addr: "鰂魚涌太古城中心地下", lat: 22.2861, lng: 114.2175, equip: ["自助微波爐", "熱水機", "自在食立食區"] },
+    { id: "hk04", area: "港島", name: "7-Eleven 筲箕灣愛東商場店", addr: "筲箕灣愛秩序灣道愛東商場地下", lat: 22.2804, lng: 114.2286, equip: ["自助微波爐", "熱水機"] },
+    { id: "hk05", area: "港島", name: "7-Eleven 柴灣新翠商場店", addr: "柴灣道233號新翠商場地下", lat: 22.2643, lng: 114.2368, equip: ["自助微波爐", "熱水機"] },
+    { id: "hk06", area: "港島", name: "7-Eleven 灣仔軒尼詩道店", addr: "灣仔軒尼詩道 (近灣仔站A出口)", lat: 22.2776, lng: 114.1733, equip: ["自助微波爐", "熱水機", "7CAFÉ"] },
+    { id: "hk07", area: "港島", name: "7-Eleven 中環香港站 IFC 店", addr: "港鐵香港站 HOK 舖", lat: 22.2849, lng: 114.1582, equip: ["自助微波爐", "熱水機", "7CAFÉ"] },
+    { id: "hk08", area: "港島", name: "7-Eleven 中環碼頭 5 號碼頭店", addr: "中環民光街中環渡輪碼頭", lat: 22.2869, lng: 114.1602, equip: ["自助微波爐", "熱水機"] },
+    { id: "hk09", area: "港島", name: "7-Eleven 海洋公園站店", addr: "港鐵海洋公園站 OCP 舖", lat: 22.2487, lng: 114.1742, equip: ["自助微波爐", "熱水機", "Hot Shot熱食"] },
 
-    { id: "s_kl01", name: "7-Eleven 尖沙咀天星碼頭店", addr: "尖沙咀天星碼頭", lat: 22.2938, lng: 114.1688, area: "九龍" },
-    { id: "s_kl02", name: "7-Eleven 旺角西洋菜南街店", addr: "旺角西洋菜南街", lat: 22.3198, lng: 114.1698, area: "九龍" },
-    { id: "s_kl03", name: "7-Eleven 旺角東站 MOKO 店", addr: "港鐵旺角東站", lat: 22.3223, lng: 114.1726, area: "九龍" },
-    { id: "s_kl04", name: "7-Eleven 深水埗西九龍中心店", addr: "深水埗西九龍中心", lat: 22.3312, lng: 114.1598, area: "九龍" },
-    { id: "s_kl05", name: "7-Eleven 紅磡站大堂店", addr: "港鐵紅磡站大堂", lat: 22.3029, lng: 114.1814, area: "九龍" },
-    { id: "s_kl06", name: "7-Eleven 黃大仙中心店", addr: "黃大仙中心地下", lat: 22.3418, lng: 114.1939, area: "九龍" },
-    { id: "s_kl07", name: "7-Eleven 九龍灣德福廣場店", addr: "九龍灣德福廣場", lat: 22.3234, lng: 114.2136, area: "九龍" },
-    { id: "s_kl08", name: "7-Eleven 觀塘裕民坊 YM² 店", addr: "觀塘協和街33號裕民坊", lat: 22.3137, lng: 114.2254, area: "九龍" },
-    { id: "s_kl09", name: "7-Eleven 藍田匯景廣場店", addr: "港鐵藍田站匯景廣場", lat: 22.3069, lng: 114.2334, area: "九龍" },
-    { id: "s_kl10", name: "7-Eleven 油塘大本型店", addr: "油塘大本型商場", lat: 22.2962, lng: 114.2378, area: "九龍" },
-
-    { id: "s_nt01", name: "7-Eleven 日出康城 The LOHAS 店", addr: "將軍澳康城路1號", lat: 22.2957, lng: 114.2689, area: "新界" },
-    { id: "s_nt02", name: "7-Eleven 將軍澳 PopCorn 店", addr: "港鐵將軍澳站", lat: 22.3078, lng: 114.2601, area: "新界" },
-    { id: "s_nt03", name: "7-Eleven 沙田站 / 新城市店", addr: "港鐵沙田站大堂", lat: 22.3826, lng: 114.1874, area: "新界" },
-    { id: "s_nt04", name: "7-Eleven 大埔超級城店", addr: "大埔超級城", lat: 22.4514, lng: 114.1689, area: "新界" },
-    { id: "s_nt05", name: "7-Eleven 上水站廣場店", addr: "港鐵上水站", lat: 22.5012, lng: 114.1278, area: "新界" },
-    { id: "s_nt06", name: "7-Eleven 元朗站 YOHO 店", addr: "港鐵元朗站", lat: 22.4461, lng: 114.0349, area: "新界" },
-    { id: "s_nt07", name: "7-Eleven 天水圍 +WOO 嘉湖店", addr: "天水圍嘉湖銀座", lat: 22.4573, lng: 114.0045, area: "新界" },
-    { id: "s_nt08", name: "7-Eleven 東涌站東薈城店", addr: "港鐵東涌站", lat: 22.2892, lng: 113.9412, area: "新界" }
+    // 九龍及將軍澳
+    { id: "kl01", area: "九龍", name: "7-Eleven 藍田匯景廣場店", addr: "藍田港鐵站 / 匯景廣場 L3 (近巴士總站)", lat: 22.3069, lng: 114.2334, equip: ["自助微波爐", "熱水機", "Hot Shot熱食"] },
+    { id: "kl02", area: "九龍", name: "7-Eleven 觀塘裕民坊 YM² 店", addr: "觀塘協和街33號裕民坊商場地下", lat: 22.3137, lng: 114.2254, equip: ["自助微波爐", "熱水機", "自在食專區"] },
+    { id: "kl03", area: "九龍", name: "7-Eleven 尖沙咀天星碼頭店", addr: "尖沙咀天星碼頭 KP 舖 (近巴士總站)", lat: 22.2938, lng: 114.1688, equip: ["自助微波爐", "熱水機", "7CAFÉ"] },
+    { id: "kl04", area: "九龍", name: "7-Eleven 旺角弼街 / 西洋菜街店", addr: "旺角西洋菜南街地下", lat: 22.3208, lng: 114.1695, equip: ["自助微波爐", "熱水機", "Hot Shot熱食"] },
+    { id: "kl05", area: "九龍", name: "7-Eleven 紅磡站大堂店", addr: "港鐵紅磡站大堂 HUH 舖", lat: 22.3029, lng: 114.1814, equip: ["自助微波爐", "熱水機", "座位區"] },
+    { id: "kl06", area: "九龍", name: "7-Eleven 日出康城 The LOHAS 店", addr: "將軍澳康城路1號 The LOHAS 康城", lat: 22.2957, lng: 114.2689, equip: ["自助微波爐", "熱水機", "7CAFÉ"] }
   ];
 
-  const STORAGE_KEY_RECORDS = "tin_711_records_v2";
-  const STORAGE_KEY_OSM_CACHE = "tin_711_osm_all_hk_v2";
-  const STORAGE_KEY_CUSTOM = "tin_711_custom_stores_v2";
+  const STORAGE_KEY_RECORDS = "tin_711_records_v1";
+  const STORAGE_KEY_CUSTOM = "tin_711_custom_stores_v1";
   const STORAGE_KEY_START = "tin_711_start_date_v1";
 
   let checkinRecords = JSON.parse(localStorage.getItem(STORAGE_KEY_RECORDS) || "{}");
-  let osmCachedStores = JSON.parse(localStorage.getItem(STORAGE_KEY_OSM_CACHE) || "[]");
   let customStores = JSON.parse(localStorage.getItem(STORAGE_KEY_CUSTOM) || "[]");
-  let startDateTs = Number(localStorage.getItem(STORAGE_KEY_START) || Date.now());
-  localStorage.setItem(STORAGE_KEY_START, String(startDateTs));
+  let startDateTs = Number(localStorage.getItem(STORAGE_KEY_START) || 0);
+  if (!startDateTs) {
+    startDateTs = Date.now();
+    localStorage.setItem(STORAGE_KEY_START, String(startDateTs));
+  }
 
-  let currentFilter = "NEAR";
+  let currentFilter = "ALL";
   let userPos = null;
   let userCircle = null;
   let map = null;
@@ -409,226 +487,56 @@
   let googleStreetLayer = null;
   let googleHybridLayer = null;
   let isHybrid = false;
-  let moveTimer = null;
 
   let activeStoreId = null;
+  let selectedPayMethod = "實體收據";
   let receiptDataUrl = "";
   let doorDataUrl = "";
-  let autoDetected = { ok: false, method: "", timeStr: "", amountStr: "", reason: "" };
-  let isScanning = false;
-  let tesseractLoaded = false;
+  let ocrMatchedBrand = false;
 
-  function detectHKArea(lat, lng) {
-    if (lng < 114.01 && lat > 22.35 && lat < 22.435) return "屯門";
-    if (lng >= 114.08 && lng <= 114.155 && lat >= 22.34 && lat <= 22.39) return "荃灣";
-    if (lat < 22.297 && lng > 114.11 && lng < 114.265) return "港島";
-    if (lat >= 22.293 && lat <= 22.348 && lng >= 114.135 && lng <= 114.245) return "九龍";
-    return "新界";
+  function getAllStores() {
+    return [...DEFAULT_STORES, ...customStores];
   }
 
-  function getMergedStores() {
-    const base = osmCachedStores.length > 80 ? osmCachedStores : SEED_STORES;
-    return [...customStores, ...base];
-  }
-
-  // 按需動態載入 OCR 引擎，開 App 完全零阻塞
-  function ensureTesseract() {
-    return new Promise(resolve => {
-      if (window.Tesseract) return resolve(true);
-      if (tesseractLoaded) return setTimeout(() => resolve(Boolean(window.Tesseract)), 800);
-      tesseractLoaded = true;
-      const s = document.createElement("script");
-      s.src = "https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js";
-      s.onload = () => resolve(true);
-      s.onerror = () => resolve(false);
-      document.head.appendChild(s);
-    });
-  }
-
+  // ====== 直接使用正宗 Google Maps 香港繁體中文圖磚 (免 API Key、永不出水印) ======
   function initMap() {
-    map = L.map("map", {
-      zoomControl: false,
-      attributionControl: false,
-      preferCanvas: true,
-      fadeAnimation: false,
-      markerZoomAnimation: false
-    }).setView([22.290, 114.197], 14);
+    map = L.map("map", { zoomControl: false, attributionControl: false }).setView([22.318, 114.169], 11);
 
     googleStreetLayer = L.tileLayer("https://{s}.google.com/vt/lyrs=m&hl=zh-TW&gl=HK&x={x}&y={y}&z={z}", {
       maxZoom: 20,
-      updateWhenIdle: true,
-      keepBuffer: 2,
       subdomains: ["mt0", "mt1", "mt2", "mt3"]
     }).addTo(map);
 
     googleHybridLayer = L.tileLayer("https://{s}.google.com/vt/lyrs=y&hl=zh-TW&gl=HK&x={x}&y={y}&z={z}", {
       maxZoom: 20,
-      updateWhenIdle: true,
       subdomains: ["mt0", "mt1", "mt2", "mt3"]
     });
 
     L.control.zoom({ position: "bottomleft" }).addTo(map);
     markersLayer = L.layerGroup().addTo(map);
+    refreshUI();
 
-    // 拖動地圖停手後只渲染畫面內最多 60 粒釘，保證 120Hz 零卡頓！
-    map.on("moveend", () => {
-      clearTimeout(moveTimer);
-      moveTimer = setTimeout(renderVisibleMarkersOnly, 80);
-    });
-
-    if (osmCachedStores.length > 80) {
-      document.getElementById("syncPill").textContent = `✅ 全港 ${osmCachedStores.length} 間`;
-    }
-
-    refreshAll();
-
+    // 開 App 自動嘗試定位附近 7仔
     if (navigator.geolocation) {
       navigator.geolocation.getCurrentPosition(pos => {
         userPos = { lat: pos.coords.latitude, lng: pos.coords.longitude };
         drawUserDot();
-        map.setView([userPos.lat, userPos.lng], 15);
-        refreshAll();
+        refreshUI();
       }, () => {});
     }
   }
 
-  const iconTodo = L.divIcon({
-    className: "", iconSize: [26, 26], iconAnchor: [13, 13],
-    html: `<div class="sev-dot">7</div>`
-  });
-  const iconDone = L.divIcon({
-    className: "", iconSize: [26, 26], iconAnchor: [13, 13],
-    html: `<div class="sev-dot done">✓</div>`
-  });
-
-  // 核心防卡頓：只畫目前螢幕範圍見得到嘅最多 65 間分店！
-  function renderVisibleMarkersOnly() {
-    if (!map || !markersLayer) return;
-    const bounds = map.getBounds().pad(0.15);
-    const all = getFilteredList();
-    markersLayer.clearLayers();
-
-    let count = 0;
-    for (let i = 0; i < all.length; i++) {
-      const s = all[i];
-      if (!bounds.contains([s.lat, s.lng])) continue;
-      const rec = checkinRecords[s.id];
-      const m = L.marker([s.lat, s.lng], { icon: rec ? iconDone : iconTodo });
-      const gmapUrl = `https://www.google.com/maps/search/?api=1&query=${s.lat},${s.lng}`;
-      m.bindPopup(`
-        <div style="font-family:sans-serif;min-width:175px;">
-          <div style="font-weight:900;font-size:13px;color:#0f172a;margin-bottom:3px;">${rec ? '✅ ' : ''}${s.name}</div>
-          <div style="font-size:11px;color:#475569;margin-bottom:7px;">${s.addr}</div>
-          <div style="display:flex;gap:6px;">
-            <a href="${gmapUrl}" target="_blank" style="flex:1;text-align:center;background:#eff6ff;color:#1d4ed8;padding:6px;border-radius:7px;font-size:11.5px;font-weight:800;text-decoration:none;">Google Map</a>
-            <button onclick="openCheckin('${s.id}')" style="flex:1;border:none;background:#008061;color:#fff;padding:6px;border-radius:7px;font-size:11.5px;font-weight:800;">${rec ? '已打卡' : '打卡'}</button>
-          </div>
-        </div>
-      `);
-      markersLayer.addLayer(m);
-      count++;
-      if (count >= 65) break;
-    }
-  }
-
-  function calcDistanceKm(lat1, lon1, lat2, lon2) {
-    const dLat = (lat2 - lat1) * 0.01745329;
-    const dLon = (lon2 - lon1) * 0.01745329;
-    const a = Math.sin(dLat / 2) ** 2 + Math.cos(lat1 * 0.01745329) * Math.cos(lat2 * 0.01745329) * Math.sin(dLon / 2) ** 2;
-    return 12742 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-  }
-
-  function getFilteredList() {
-    const all = getMergedStores();
-    if (userPos) {
-      for (let i = 0; i < all.length; i++) {
-        all[i]._dist = calcDistanceKm(userPos.lat, userPos.lng, all[i].lat, all[i].lng);
-      }
-      all.sort((a, b) => a._dist - b._dist);
-    }
-    return all.filter(s => {
-      if (currentFilter === "NEAR") return true;
-      if (currentFilter === "DONE") return Boolean(checkinRecords[s.id]);
-      return (s.area || detectHKArea(s.lat, s.lng)) === currentFilter;
-    });
-  }
-
-  function refreshAll() {
-    const all = getMergedStores();
-    const doneCount = Object.keys(checkinRecords).length;
-    const daysLeft = Math.max(0, 365 - Math.floor((Date.now() - startDateTs) / 86400000));
-
-    document.getElementById("doneCountText").textContent = doneCount;
-    document.getElementById("totalStoreText").textContent = all.length;
-    document.getElementById("daysLeftText").textContent = daysLeft;
-    document.getElementById("progressFill").style.width = `${all.length ? Math.min(100, (doneCount / all.length) * 100) : 0}%`;
-
-    renderVisibleMarkersOnly();
-
-    const filtered = getFilteredList();
-    const slice = filtered.slice(0, 30); // 清單每次只渲染最貼近 30 張卡，滑動極順！
-    document.getElementById("listHeaderLabel").textContent = `📍 最近 ${slice.length} 間（庫存 ${all.length} 間）`;
-
-    const listEl = document.getElementById("storeList");
-    if (!slice.length) {
-      listEl.innerHTML = `<div style="text-align:center;padding:22px;color:var(--muted);font-size:12.5px;font-weight:800;">此分類暫無紀錄</div>`;
-      return;
-    }
-
-    listEl.innerHTML = slice.map(s => {
-      const rec = checkinRecords[s.id];
-      const gmapUrl = `https://www.google.com/maps/search/?api=1&query=${s.lat},${s.lng}`;
-      const distBadge = typeof s._dist === "number"
-        ? (s._dist < 1 ? `${Math.round(s._dist * 1000)} m` : `${s._dist.toFixed(1)} km`)
-        : (s.area || "香港");
-
-      return `
-        <div class="store-card ${rec ? 'done' : ''}" onclick="focusStore(${s.lat}, ${s.lng})">
-          <div class="st-top">
-            <div class="st-name">${rec ? '✅' : '🏪'} ${s.name}</div>
-            <span class="st-dist-tag">${distBadge}</span>
-          </div>
-          <div class="st-addr">📍 ${s.addr}</div>
-          <div class="equip-tags">
-            <span class="eq-badge micro">♨️ 微波爐</span>
-            <span class="eq-badge water">💧 熱水機</span>
-          </div>
-          <div class="st-actions" onclick="event.stopPropagation()">
-            <a class="act-btn gmap" href="${gmapUrl}" target="_blank">🗺️ Google Map</a>
-            <button class="act-btn ${rec ? 'checked' : 'checkin'}" onclick="openCheckin('${s.id}')">
-              ${rec ? '✅ 已完成' : '📸 上傳打卡'}
-            </button>
-          </div>
-        </div>
-      `;
-    }).join("");
-  }
-
-  function focusStore(lat, lng) {
-    if (map) map.setView([lat, lng], 17);
-  }
-
-  function setFilter(key, btn) {
-    currentFilter = key;
-    document.querySelectorAll(".chip").forEach(c => c.classList.remove("active"));
-    btn.classList.add("active");
-    const list = getFilteredList();
-    if (list.length && key !== "NEAR" && map) {
-      map.setView([list[0].lat, list[0].lng], 14);
-    }
-    refreshAll();
-  }
-
   function toggleGoogleLayer() {
+    if (!map) return;
     isHybrid = !isHybrid;
     if (isHybrid) {
       map.removeLayer(googleStreetLayer);
       googleHybridLayer.addTo(map);
-      document.getElementById("layerSwitchBtn").textContent = "🗺️ 街道";
+      document.getElementById("layerSwitchBtn").textContent = "🗺️ 街道圖";
     } else {
       map.removeLayer(googleHybridLayer);
       googleStreetLayer.addTo(map);
-      document.getElementById("layerSwitchBtn").textContent = "🛰️ 衛星";
+      document.getElementById("layerSwitchBtn").textContent = "🛰️ 衛星圖";
     }
   }
 
@@ -636,108 +544,184 @@
     if (!map || !userPos) return;
     if (userCircle) map.removeLayer(userCircle);
     userCircle = L.circleMarker([userPos.lat, userPos.lng], {
-      radius: 7, color: "#fff", weight: 2, fillColor: "#2563eb", fillOpacity: 1
-    }).addTo(map);
+      radius: 8, color: "#ffffff", weight: 2.5, fillColor: "#2563eb", fillOpacity: 1
+    }).addTo(map).bindPopup("📍 你目前嘅位置");
   }
 
-  function locateMe() {
-    if (!navigator.geolocation) return;
-    navigator.geolocation.getCurrentPosition(pos => {
-      userPos = { lat: pos.coords.latitude, lng: pos.coords.longitude };
-      drawUserDot();
-      map.setView([userPos.lat, userPos.lng], 16);
-      refreshAll();
+  function createSevenPinIcon(isDone) {
+    return L.divIcon({
+      className: "",
+      iconSize: [36, 36],
+      iconAnchor: [18, 36],
+      popupAnchor: [0, -34],
+      html: `
+        <div class="sev-pin ${isDone ? 'visited' : ''}">
+          <div class="sev-pin-inner">
+            <span>${isDone ? '✓7' : '7'}</span>
+            <span class="sev-pin-bar"></span>
+          </div>
+        </div>
+      `
     });
   }
 
-  // 手動撳先去拉全港 OSM 資料，唔會一開 App 卡住主線程
-  async function syncAllHKSevenEleven() {
-    const pill = document.getElementById("syncPill");
-    pill.textContent = "⏳ 同步中...";
-    const q = `[out:json][timeout:20];(node["name"~"7-Eleven",i](22.18,113.83,22.55,114.43);way["name"~"7-Eleven",i](22.18,113.83,22.55,114.43););out center;`;
-    try {
-      const res = await fetch("https://overpass-api.de/api/interpreter", {
-        method: "POST",
-        body: "data=" + encodeURIComponent(q)
-      });
-      const data = await res.json();
-      if (data && data.elements && data.elements.length > 50) {
-        const seen = new Set();
-        const out = [];
-        for (const el of data.elements) {
-          const lat = el.lat || (el.center && el.center.lat);
-          const lng = el.lon || (el.center && el.center.lon);
-          if (!lat || !lng) continue;
-          const k = `${lat.toFixed(4)}_${lng.toFixed(4)}`;
-          if (seen.has(k)) continue;
-          seen.add(k);
-          const t = el.tags || {};
-          const br = t["branch"] || t["addr:street"] || "";
-          out.push({
-            id: "osm_" + el.id,
-            name: br ? `7-Eleven (${br})` : (t["name:zh"] || "7-Eleven"),
-            addr: [t["addr:street"], t["addr:housenumber"]].filter(Boolean).join(" ") || "香港 7-Eleven",
-            lat, lng,
-            area: detectHKArea(lat, lng)
-          });
-        }
-        osmCachedStores = out;
-        localStorage.setItem(STORAGE_KEY_OSM_CACHE, JSON.stringify(out));
-        pill.textContent = `✅ 全港 ${out.length} 間`;
-        refreshAll();
-        return;
-      }
-    } catch (e) {}
-    pill.textContent = "⚠️ 稍後再試";
+  function buildGoogleMapsUrl(store) {
+    const q = encodeURIComponent(`${store.name} ${store.addr} 香港`);
+    return `https://www.google.com/maps/search/?api=1&query=${q}`;
   }
 
-  function quickPinHere() {
-    const addAt = (lat, lng) => {
-      const s = {
-        id: "pin_" + Date.now(),
-        name: `7-Eleven (新發現 #${customStores.length + 1})`,
-        addr: `${lat.toFixed(4)}, ${lng.toFixed(4)}`,
-        lat, lng,
-        area: detectHKArea(lat, lng)
-      };
-      customStores.unshift(s);
-      localStorage.setItem(STORAGE_KEY_CUSTOM, JSON.stringify(customStores));
-      refreshAll();
-      openCheckin(s.id);
-    };
-    if (navigator.geolocation) {
-      navigator.geolocation.getCurrentPosition(
-        p => addAt(p.coords.latitude, p.coords.longitude),
-        () => { const c = map.getCenter(); addAt(c.lat, c.lng); }
-      );
-    } else {
-      const c = map.getCenter(); addAt(c.lat, c.lng);
+  function calcDistanceKm(lat1, lon1, lat2, lon2) {
+    const R = 6371;
+    const dLat = ((lat2 - lat1) * Math.PI) / 180;
+    const dLon = ((lon2 - lon1) * Math.PI) / 180;
+    const a =
+      Math.sin(dLat / 2) ** 2 +
+      Math.cos((lat1 * Math.PI) / 180) * Math.cos((lat2 * Math.PI) / 180) * Math.sin(dLon / 2) ** 2;
+    return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+  }
+
+  function refreshUI() {
+    const all = getAllStores();
+    const doneIds = Object.keys(checkinRecords);
+    const doneCount = doneIds.length;
+
+    const elapsedDays = Math.floor((Date.now() - startDateTs) / 86400000);
+    const daysLeft = Math.max(0, 365 - elapsedDays);
+    document.getElementById("doneCountText").textContent = doneCount;
+    document.getElementById("totalStoreText").textContent = all.length;
+    document.getElementById("daysLeftText").textContent = daysLeft;
+    const pct = all.length ? Math.min(100, Math.round((doneCount / all.length) * 100)) : 0;
+    document.getElementById("progressFill").style.width = `${pct}%`;
+
+    let filtered = all.filter(s => {
+      const isDone = Boolean(checkinRecords[s.id]);
+      if (currentFilter === "ALL") return true;
+      if (currentFilter === "TODO") return !isDone;
+      if (currentFilter === "DONE") return isDone;
+      return s.area === currentFilter;
+    });
+
+    if (userPos) {
+      filtered.forEach(s => {
+        s._dist = calcDistanceKm(userPos.lat, userPos.lng, s.lat, s.lng);
+      });
+      filtered.sort((a, b) => a._dist - b._dist);
+    }
+
+    markersLayer.clearLayers();
+    filtered.forEach(s => {
+      const rec = checkinRecords[s.id];
+      const marker = L.marker([s.lat, s.lng], { icon: createSevenPinIcon(Boolean(rec)) });
+      const gmapUrl = buildGoogleMapsUrl(s);
+      marker.bindPopup(`
+        <div style="font-family:-apple-system,sans-serif;min-width:195px;">
+          <div style="font-weight:900;font-size:14px;color:#0f172a;margin-bottom:3px;">${rec ? '✅ ' : ''}${s.name}</div>
+          <div style="font-size:11.5px;color:#475569;margin-bottom:6px;">${s.addr}</div>
+          <div style="font-size:11px;color:#008061;font-weight:800;margin-bottom:8px;">🔥 ${s.equip.join(" · ")}</div>
+          <div style="display:flex;gap:6px;">
+            <a href="${gmapUrl}" target="_blank" style="flex:1;text-align:center;background:#eff6ff;color:#1d4ed8;padding:6px;border-radius:8px;font-size:11.5px;font-weight:800;text-decoration:none;">Google導航</a>
+            <button onclick="openCheckin('${s.id}')" style="flex:1;border:none;background:#008061;color:#fff;padding:6px;border-radius:8px;font-size:11.5px;font-weight:800;cursor:pointer;">${rec ? '睇紀錄' : '去打卡'}</button>
+          </div>
+        </div>
+      `);
+      markersLayer.addLayer(marker);
+    });
+
+    const listEl = document.getElementById("storeList");
+    if (filtered.length === 0) {
+      listEl.innerHTML = `<div style="text-align:center;padding:26px;color:var(--muted);font-size:13px;font-weight:800;">呢個分類暫時未有分店，可以撳右下角「＋ 發現新微波爐 7仔」隨時加！</div>`;
+      return;
+    }
+
+    listEl.innerHTML = filtered.map(s => {
+      const rec = checkinRecords[s.id];
+      const gmapUrl = buildGoogleMapsUrl(s);
+      const distBadge = typeof s._dist === "number"
+        ? `${s._dist < 1 ? Math.round(s._dist * 1000) + ' m' : s._dist.toFixed(1) + ' km'}`
+        : s.area;
+
+      const badgesHtml = s.equip.map(eq => {
+        const cls = eq.includes("微波爐") ? "micro" : (eq.includes("熱水") ? "water" : "eat");
+        const icon = eq.includes("微波爐") ? "♨️" : (eq.includes("熱水") ? "💧" : "🍽️");
+        return `<span class="eq-badge ${cls}">${icon} ${eq}</span>`;
+      }).join("");
+
+      return `
+        <div class="store-card ${rec ? 'done' : ''}" onclick="focusStoreOnMap(${s.lat}, ${s.lng})">
+          <div class="st-top">
+            <div class="st-name">${rec ? '✅' : '🏪'} ${s.name}</div>
+            <span class="st-dist-tag">${distBadge}</span>
+          </div>
+          <div class="st-addr">📍 ${s.addr}</div>
+          <div class="equip-tags">${badgesHtml}</div>
+          ${rec ? `<div style="font-size:11.5px;color:#10b981;font-weight:800;margin-bottom:8px;">🎉 已於 ${rec.dateStr} ${rec.payTime} 用 ${rec.method} (HK$${rec.amount}) 打卡${rec.food ? '・食咗：' + rec.food : ''}</div>` : ''}
+          <div class="st-actions" onclick="event.stopPropagation()">
+            <a class="act-btn gmap" href="${gmapUrl}" target="_blank" rel="noopener">🗺️ 入 Google Map</a>
+            <button class="act-btn ${rec ? 'checked' : 'checkin'}" onclick="openCheckin('${s.id}')">
+              ${rec ? '📸 更新打卡' : '🧾 付款＋門口打卡'}
+            </button>
+          </div>
+        </div>
+      `;
+    }).join("");
+  }
+
+  function focusStoreOnMap(lat, lng) {
+    if (map) map.flyTo([lat, lng], 17, { duration: 0.5 });
+  }
+
+  function setFilter(filterKey, btnEl) {
+    currentFilter = filterKey;
+    document.querySelectorAll(".chip").forEach(c => c.classList.remove("active"));
+    btnEl.classList.add("active");
+    refreshUI();
+    const all = getAllStores().filter(s => filterKey === "ALL" || s.area === filterKey);
+    if (all.length > 0 && map && filterKey !== "ALL" && filterKey !== "TODO" && filterKey !== "DONE") {
+      map.flyTo([all[0].lat, all[0].lng], 14, { duration: 0.6 });
     }
   }
 
-  // ====== 零打字打卡 ======
+  function locateMe() {
+    if (!navigator.geolocation) {
+      alert("你部手機未開定位權限");
+      return;
+    }
+    navigator.geolocation.getCurrentPosition(
+      pos => {
+        userPos = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+        drawUserDot();
+        if (map) map.flyTo([userPos.lat, userPos.lng], 16);
+        refreshUI();
+      },
+      () => alert("無法取得定位，請確認已開啟手機 GPS 位置權限")
+    );
+  }
+
+  function nowHHMM() {
+    const d = new Date();
+    return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+  }
+
   function openCheckin(storeId) {
-    const store = getMergedStores().find(x => x.id === storeId);
+    const store = getAllStores().find(x => x.id === storeId);
     if (!store) return;
     activeStoreId = storeId;
     receiptDataUrl = "";
     doorDataUrl = "";
-    isScanning = false;
-    autoDetected = { ok: false, method: "", timeStr: "", amountStr: "", reason: "" };
+    ocrMatchedBrand = false;
 
-    document.getElementById("ckStoreName").textContent = store.name;
-    document.getElementById("payTile").classList.remove("ok");
-    document.getElementById("doorTile").classList.remove("ok");
+    document.getElementById("ckStoreName").textContent = `🏪 ${store.name}`;
+    document.getElementById("ckStoreAddr").textContent = store.addr;
+    document.getElementById("payTimeInput").value = nowHHMM();
+    document.getElementById("payAmountInput").value = "";
+    document.getElementById("foodNoteInput").value = "";
+
     document.getElementById("receiptPreview").style.display = "none";
     document.getElementById("doorPreview").style.display = "none";
-    document.getElementById("payIcon").style.display = "block";
-    document.getElementById("doorIcon").style.display = "block";
-    document.getElementById("payTitle").textContent = "1. 付款證明";
-    document.getElementById("payDesc").textContent = "收據 / 支付寶 / PayMe";
-    document.getElementById("doorTitle").textContent = "2. 7仔門口相";
-    document.getElementById("doorDesc").textContent = "即場影門口招牌";
-    document.getElementById("autoStatusBox").innerHTML = "👆 上傳「付款圖」同「門口相」，齊晒兩張即自動完成！";
+    document.getElementById("receiptHint").textContent = "📸 點擊揀選截圖或影收據";
+    document.getElementById("doorHint").textContent = "🏪 點擊即場影 7仔門口相";
 
+    validateCheckinState();
     document.getElementById("checkinModal").classList.add("open");
   }
 
@@ -745,143 +729,218 @@
     document.getElementById("checkinModal").classList.remove("open");
   }
 
-  function compressImage(file, cb) {
+  function pickPayMethod(method, el) {
+    selectedPayMethod = method;
+    document.querySelectorAll(".pm-opt").forEach(x => x.classList.remove("active"));
+    el.classList.add("active");
+    validateCheckinState();
+  }
+
+  function compressImageFile(file, callback) {
     const reader = new FileReader();
     reader.onload = e => {
       const img = new Image();
       img.onload = () => {
-        const c = document.createElement("canvas");
-        const scale = Math.min(1, 680 / img.width);
-        c.width = Math.round(img.width * scale);
-        c.height = Math.round(img.height * scale);
-        c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
-        cb(c.toDataURL("image/jpeg", 0.7));
+        const canvas = document.createElement("canvas");
+        const maxW = 720;
+        const scale = Math.min(1, maxW / img.width);
+        canvas.width = Math.round(img.width * scale);
+        canvas.height = Math.round(img.height * scale);
+        canvas.getContext("2d").drawImage(img, 0, 0, canvas.width, canvas.height);
+        callback(canvas.toDataURL("image/jpeg", 0.72));
       };
       img.src = e.target.result;
     };
     reader.readAsDataURL(file);
   }
 
-  async function onUploadPayProof(event) {
+  async function handleReceiptUpload(event) {
     const file = event.target.files[0];
     if (!file) return;
-    isScanning = true;
-    document.getElementById("autoStatusBox").innerHTML = `<span class="v-wait">🔍 正在自動檢查付款紀錄與時間...</span>`;
-    const fileAgeMins = Math.abs(Date.now() - (file.lastModified || Date.now())) / 60000;
-
-    compressImage(file, async dataUrl => {
+    document.getElementById("receiptHint").textContent = "🔍 正在掃描付款時間同金額...";
+    compressImageFile(file, async dataUrl => {
       receiptDataUrl = dataUrl;
-      const imgEl = document.getElementById("receiptPreview");
-      imgEl.src = dataUrl;
-      imgEl.style.display = "block";
-      document.getElementById("payIcon").style.display = "none";
+      const prev = document.getElementById("receiptPreview");
+      prev.src = dataUrl;
+      prev.style.display = "inline-block";
 
-      let method = "收據/電子支付";
-      let foundTime = "";
-      let foundAmt = "";
-      let timeOk = fileAgeMins <= 90;
-
-      const hasOcr = await ensureTesseract();
-      if (hasOcr && window.Tesseract) {
-        try {
+      try {
+        if (window.Tesseract) {
           const res = await Tesseract.recognize(dataUrl, "eng");
-          const raw = (res.data.text || "").toUpperCase();
-          if (/ALIPAY/.test(raw)) method = "AlipayHK";
-          else if (/PAYME/.test(raw)) method = "PayMe";
-          else if (/7-?ELEVEN|SEVEN/.test(raw)) method = "7仔收據";
-
-          const tm = raw.match(/\b([01]?\d|2[0-3]):([0-5]\d)\b/);
-          if (tm) {
-            const hh = Number(tm[1]), mm = Number(tm[2]);
-            foundTime = `${String(hh).padStart(2, "0")}:${String(mm).padStart(2, "0")}`;
-            const now = new Date();
-            const diff = Math.abs((now.getHours() * 60 + now.getMinutes()) - (hh * 60 + mm));
-            timeOk = diff <= 90 || fileAgeMins <= 90;
+          const txt = (res.data.text || "").toUpperCase();
+          const timeMatch = txt.match(/\b([01]?\d|2[0-3]):([0-5]\d)\b/);
+          if (timeMatch) {
+            const hh = String(timeMatch[1]).padStart(2, "0");
+            const mm = timeMatch[2];
+            document.getElementById("payTimeInput").value = `${hh}:${mm}`;
           }
-          const am = raw.match(/(?:HK\$|\$|HKD)\s*(\d{1,3}(?:\.\d{1,2})?)/) || raw.match(/\b(\d{1,3}\.\d{2})\b/);
-          if (am) foundAmt = am[1];
-        } catch (e) {}
+          const amtMatch = txt.match(/(?:HK\$|\$|HKD)\s*(\d{1,3}(?:\.\d{1,2})?)/) || txt.match(/\b(\d{1,3}\.\d{1,2})\b/);
+          if (amtMatch) {
+            document.getElementById("payAmountInput").value = amtMatch[1];
+          }
+          ocrMatchedBrand = /7-?ELEVEN|SEVEN|ALIPAY|PAYME|HK\$/.test(txt);
+          document.getElementById("receiptHint").textContent = ocrMatchedBrand
+            ? "✅ 已掃描到付款憑證資訊（可核對下方時間/金額）"
+            : "✅ 已載入截圖（請確認下方付款時間與金額正確）";
+        } else {
+          document.getElementById("receiptHint").textContent = "✅ 已上載付款證明";
+        }
+      } catch (err) {
+        document.getElementById("receiptHint").textContent = "✅ 已上載付款證明（請確認下方時間與金額）";
       }
-
-      if (!foundTime) {
-        const d = new Date();
-        foundTime = `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
-      }
-
-      isScanning = false;
-      if (timeOk) {
-        autoDetected = { ok: true, method, timeStr: foundTime, amountStr: foundAmt, reason: "" };
-        document.getElementById("payTile").classList.add("ok");
-        document.getElementById("payTitle").textContent = `✅ ${method}`;
-        document.getElementById("payDesc").textContent = `${foundTime}${foundAmt ? ' · $' + foundAmt : ''}`;
-      } else {
-        autoDetected = { ok: false, method, timeStr: foundTime, amountStr: foundAmt, reason: `時間 (${foundTime}) 同依家相差太遠！` };
-        document.getElementById("payTile").classList.remove("ok");
-        document.getElementById("payTitle").textContent = "❌ 時間不符";
-      }
-      tryAutoFinish();
+      validateCheckinState();
     });
   }
 
-  function onUploadDoorPhoto(event) {
+  function handleDoorUpload(event) {
     const file = event.target.files[0];
     if (!file) return;
-    compressImage(file, dataUrl => {
+    compressImageFile(file, dataUrl => {
       doorDataUrl = dataUrl;
-      const imgEl = document.getElementById("doorPreview");
-      imgEl.src = dataUrl;
-      imgEl.style.display = "block";
-      document.getElementById("doorIcon").style.display = "none";
-      document.getElementById("doorTile").classList.add("ok");
-      document.getElementById("doorTitle").textContent = "✅ 門口相OK";
-      tryAutoFinish();
+      const prev = document.getElementById("doorPreview");
+      prev.src = dataUrl;
+      prev.style.display = "inline-block";
+      document.getElementById("doorHint").textContent = "✅ 已拍低 7-Eleven 門口實景相！";
+      validateCheckinState();
     });
   }
 
-  function tryAutoFinish() {
-    if (isScanning) return;
-    const box = document.getElementById("autoStatusBox");
-    if (receiptDataUrl && !autoDetected.ok) {
-      box.innerHTML = `<span class="v-err">❌ ${autoDetected.reason}</span>`;
+  function getTimeDiffMinutes(hhmm) {
+    if (!hhmm || !hhmm.includes(":")) return 9999;
+    const [h, m] = hhmm.split(":").map(Number);
+    const now = new Date();
+    const nowMins = now.getHours() * 60 + now.getMinutes();
+    const payMins = h * 60 + m;
+    return Math.abs(nowMins - payMins);
+  }
+
+  function validateCheckinState() {
+    const box = document.getElementById("verifyStatusBox");
+    const payTime = document.getElementById("payTimeInput").value;
+    const amount = parseFloat(document.getElementById("payAmountInput").value);
+    const diff = getTimeDiffMinutes(payTime);
+
+    const checks = [];
+    const hasReceipt = Boolean(receiptDataUrl);
+    const hasDoor = Boolean(doorDataUrl);
+    const timeOk = diff <= 60;
+    const amtOk = !isNaN(amount) && amount > 0;
+
+    checks.push(hasReceipt
+      ? `<div class="v-ok">✓ 付款證明：已上載 (${selectedPayMethod}${ocrMatchedBrand ? '・OCR核對吻合' : ''})</div>`
+      : `<div class="v-err">✗ 尚未上載 ${selectedPayMethod} 圖片</div>`);
+
+    checks.push(timeOk
+      ? `<div class="v-ok">✓ 時間核對：付款時間 ${payTime} 與現在相差 ${diff} 分鐘（對得上！）</div>`
+      : `<div class="v-err">✗ 時間不符：付款時間 (${payTime || '--:--'}) 與現在相差超過 60 分鐘！</div>`);
+
+    checks.push(amtOk
+      ? `<div class="v-ok">✓ 付款金額：HK$${amount.toFixed(1)}</div>`
+      : `<div class="v-warn">! 請輸入或確認消費金額 (HK$)</div>`);
+
+    checks.push(hasDoor
+      ? `<div class="v-ok">✓ 7仔門口相：已附上現場門口相</div>`
+      : `<div class="v-err">✗ 尚未影 7-Eleven 門口相</div>`);
+
+    box.innerHTML = checks.join("");
+    return hasReceipt && hasDoor && timeOk && amtOk;
+  }
+
+  function submitCheckin() {
+    if (!validateCheckinState()) {
+      alert("打卡條件未齊全！請確保：\n1. 已上載收據 / 支付寶 / PayMe 截圖\n2. 付款時間與現在相差 60 分鐘內\n3. 已填寫付款金額\n4. 已影 7仔門口相");
       return;
     }
-    if (autoDetected.ok && !doorDataUrl) {
-      box.innerHTML = `<span class="v-ok">✓ 付款核對通過！</span> <span class="v-wait">👉 影埋右邊門口相即完成</span>`;
-      return;
-    }
-    if (!autoDetected.ok && doorDataUrl) {
-      box.innerHTML = `<span class="v-ok">✓ 門口相OK！</span> <span class="v-wait">👉 上傳埋左邊付款圖即完成</span>`;
-      return;
-    }
-    if (autoDetected.ok && doorDataUrl) {
-      const d = new Date();
-      const dateStr = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-      checkinRecords[activeStoreId] = {
-        storeId: activeStoreId,
-        method: autoDetected.method,
-        timeStr: autoDetected.timeStr,
-        amountStr: autoDetected.amountStr,
-        dateStr
-      };
+    const today = new Date();
+    const dateStr = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
+    checkinRecords[activeStoreId] = {
+      storeId: activeStoreId,
+      method: selectedPayMethod,
+      payTime: document.getElementById("payTimeInput").value,
+      amount: parseFloat(document.getElementById("payAmountInput").value).toFixed(1),
+      food: document.getElementById("foodNoteInput").value.trim(),
+      dateStr,
+      receiptImg: receiptDataUrl,
+      doorImg: doorDataUrl
+    };
+    try {
       localStorage.setItem(STORAGE_KEY_RECORDS, JSON.stringify(checkinRecords));
-      box.innerHTML = `<span class="v-ok">🎉 驗證通過！打卡完成！</span>`;
-      refreshAll();
-      setTimeout(closeCheckin, 700);
+    } catch (e) {
+      checkinRecords[activeStoreId].receiptImg = "";
+      checkinRecords[activeStoreId].doorImg = "";
+      localStorage.setItem(STORAGE_KEY_RECORDS, JSON.stringify(checkinRecords));
+    }
+    closeCheckin();
+    refreshUI();
+  }
+
+  function openAddStoreModal() { document.getElementById("addStoreModal").classList.add("open"); }
+  function closeAddStoreModal() { document.getElementById("addStoreModal").classList.remove("open"); }
+
+  function saveCustomStore() {
+    const name = document.getElementById("newStoreName").value.trim();
+    const area = document.getElementById("newStoreArea").value;
+    const addr = document.getElementById("newStoreAddr").value.trim() || "香港自訂打卡分店";
+    if (!name) {
+      alert("請輸入分店名");
+      return;
+    }
+    const addWithCoords = (lat, lng) => {
+      const newStore = {
+        id: "custom_" + Date.now(),
+        area,
+        name: name.startsWith("7") ? name : `7-Eleven ${name}`,
+        addr,
+        lat,
+        lng,
+        equip: ["自助微波爐", "熱水機", "小天私家發現"]
+      };
+      customStores.push(newStore);
+      localStorage.setItem(STORAGE_KEY_CUSTOM, JSON.stringify(customStores));
+      closeAddStoreModal();
+      refreshUI();
+      focusStoreOnMap(lat, lng);
+    };
+
+    if (navigator.geolocation) {
+      navigator.geolocation.getCurrentPosition(
+        pos => addWithCoords(pos.coords.latitude, pos.coords.longitude),
+        () => {
+          const c = map.getCenter();
+          addWithCoords(c.lat, c.lng);
+        }
+      );
+    } else {
+      const c = map.getCenter();
+      addWithCoords(c.lat, c.lng);
     }
   }
 
   function openHistoryModal() {
-    const all = getMergedStores();
+    const all = getAllStores();
     const list = Object.values(checkinRecords).reverse();
-    document.getElementById("historySummarySub").textContent = `已征服 ${list.length} 間 7-Eleven`;
+    document.getElementById("historySummarySub").textContent = `目前已征服 ${list.length} 間 7-Eleven 自在食分店`;
     const box = document.getElementById("historyListContainer");
-    box.innerHTML = list.length ? list.map(r => {
-      const st = all.find(s => s.id === r.storeId);
-      return `<div style="background:var(--sub);border:1px solid var(--border);border-radius:12px;padding:9px 11px;margin-bottom:7px;">
-        <div style="font-weight:900;font-size:13.5px;">✅ ${st ? st.name : "7-Eleven"}</div>
-        <div style="font-size:11.5px;color:var(--muted);margin-top:2px;">${r.dateStr} ${r.timeStr} · ${r.method}${r.amountStr ? ' · HK$' + r.amountStr : ''}</div>
-      </div>`;
-    }).join("") : `<div style="text-align:center;padding:20px;color:var(--muted);font-weight:800;">未有打卡紀錄</div>`;
+    if (list.length === 0) {
+      box.innerHTML = `<div style="text-align:center;padding:24px;color:var(--muted);font-weight:800;">未有打卡紀錄，快啲去附近間 7仔叮嘢食打卡啦！</div>`;
+    } else {
+      box.innerHTML = list.map(r => {
+        const st = all.find(s => s.id === r.storeId);
+        return `
+          <div style="background:var(--sub);border:1px solid var(--border);border-radius:14px;padding:10px;margin-bottom:9px;">
+            <div style="font-weight:900;font-size:14px;">✅ ${st ? st.name : r.storeId}</div>
+            <div style="font-size:12px;color:var(--muted);margin:3px 0;">📅 ${r.dateStr} ${r.payTime} · ${r.method} · HK$${r.amount}</div>
+            ${r.food ? `<div style="font-size:12px;color:var(--sev-orange);font-weight:800;">🍽️ ${r.food}</div>` : ''}
+            ${(r.receiptImg || r.doorImg) ? `
+              <div style="display:flex;gap:8px;margin-top:7px;">
+                ${r.receiptImg ? `<img src="${r.receiptImg}" style="height:70px;border-radius:8px;border:1px solid var(--border);" />` : ''}
+                ${r.doorImg ? `<img src="${r.doorImg}" style="height:70px;border-radius:8px;border:1px solid var(--border);" />` : ''}
+              </div>
+            ` : ''}
+          </div>
+        `;
+      }).join("");
+    }
     document.getElementById("historyModal").classList.add("open");
   }
   function closeHistoryModal() { document.getElementById("historyModal").classList.remove("open"); }
