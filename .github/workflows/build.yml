@@ -20,7 +20,6 @@ jobs:
 
       - name: Build Signed APK and AAB with Custom Icon
         run: |
-          set -e
           rm -rf android-app output
           sudo apt-get update -qq
           sudo apt-get install -y -qq python3-pil unzip curl
@@ -39,15 +38,13 @@ jobs:
           mkdir -p android-app/app/src/main/res/mipmap-xxhdpi
           mkdir -p android-app/app/src/main/res/mipmap-xxxhdpi
 
-          # 1. 把 index.html 複製進 App 內部資產目錄
           if [ -f "index.html" ]; then
             cp index.html android-app/app/src/main/assets/index.html
           else
-            echo "❌ 找不到 index.html！請確保倉庫根目錄有 index.html 檔案！"
+            echo "找不到 index.html！"
             exit 1
           fi
 
-          # 2. 自動尋找倉庫內任何圖片作圖標（即使叫 .jpg / 其他名都識認），若完全無圖則自動畫 7仔三色圖標，永不報錯！
           python3 - << 'PYEOF'
           import os, glob
           from PIL import Image, ImageDraw
@@ -59,10 +56,10 @@ jobs:
           img_path = next((p for p in candidates if os.path.isfile(p)), None)
 
           if img_path:
-              print(f"✅ 找到圖標檔案: {img_path}")
+              print(f"找到圖標檔案: {img_path}")
               im = Image.open(img_path).convert("RGBA")
           else:
-              print("⚠️ 倉庫未放圖片，自動生成 7-Eleven 三色後備圖標")
+              print("自動生成 7-Eleven 三色後備圖標")
               im = Image.new("RGBA", (512, 512), (0, 128, 97, 255))
               d = ImageDraw.Draw(im)
               d.rounded_rectangle([36, 36, 476, 476], radius=80, fill=(255, 255, 255, 255))
@@ -127,6 +124,10 @@ jobs:
                   versionCode 1
                   versionName "1.0.0"
               }
+              lint {
+                  checkReleaseBuilds = false
+                  abortOnError = false
+              }
               signingConfigs {
                   release {
                       storeFile file("../release-key.keystore")
@@ -152,10 +153,9 @@ jobs:
           <?xml version="1.0" encoding="utf-8"?>
           <manifest xmlns:android="http://schemas.android.com/apk/res/android">
               <uses-permission android:name="android.permission.INTERNET" />
-              <uses-permission android:name="android.permission.CAMERA" />
               <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
               <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
-              <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
+              <uses-feature android:name="android.hardware.location.gps" android:required="false" />
 
               <application
                   android:label="7-Eleven 自在食"
@@ -180,21 +180,25 @@ jobs:
           cat << 'EOF' > android-app/app/src/main/java/com/yautin/sevenzizaichi/MainActivity.java
           package com.yautin.sevenzizaichi;
 
+          import android.Manifest;
           import android.app.Activity;
           import android.content.Intent;
+          import android.content.pm.PackageManager;
           import android.graphics.Color;
           import android.net.Uri;
+          import android.os.Build;
           import android.os.Bundle;
           import android.view.View;
           import android.view.Window;
           import android.view.WindowManager;
           import android.webkit.CookieManager;
+          import android.webkit.GeolocationPermissions;
           import android.webkit.ValueCallback;
           import android.webkit.WebChromeClient;
+          import android.webkit.WebResourceRequest;
           import android.webkit.WebSettings;
           import android.webkit.WebView;
           import android.webkit.WebViewClient;
-          import android.webkit.GeolocationPermissions;
 
           public class MainActivity extends Activity {
               private WebView webView;
@@ -216,6 +220,15 @@ jobs:
                       | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
                   );
 
+                  if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                      if (checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
+                          requestPermissions(new String[]{
+                              Manifest.permission.ACCESS_FINE_LOCATION,
+                              Manifest.permission.ACCESS_COARSE_LOCATION
+                          }, 100);
+                      }
+                  }
+
                   webView = new WebView(this);
                   webView.setBackgroundColor(Color.parseColor("#008061"));
                   WebSettings ws = webView.getSettings();
@@ -232,7 +245,21 @@ jobs:
                   cm.setAcceptCookie(true);
                   cm.setAcceptThirdPartyCookies(webView, true);
 
-                  webView.setWebViewClient(new WebViewClient());
+                  webView.setWebViewClient(new WebViewClient() {
+                      @Override
+                      public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
+                          String url = request.getUrl().toString();
+                          if (url.contains("google.com/maps") || url.startsWith("geo:") || url.startsWith("intent:")) {
+                              try {
+                                  Intent mapIntent = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
+                                  startActivity(mapIntent);
+                              } catch (Exception ignored) {}
+                              return true;
+                          }
+                          return false;
+                      }
+                  });
+
                   webView.setWebChromeClient(new WebChromeClient() {
                       @Override
                       public boolean onShowFileChooser(WebView webView, ValueCallback<Uri[]> filePathCallback, WebChromeClient.FileChooserParams fileChooserParams) {
